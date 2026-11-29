@@ -31,7 +31,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1080, 1920
-AV = 210          # diámetro de la miniatura del presentador
+AV = 290          # diámetro de la miniatura del presentador
 AV_X = 90         # margen izquierdo de la miniatura
 FPS = 30
 SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -482,8 +482,8 @@ def caption_layers(chunks, brand):
     colors = {k: hex2rgb(v) for k, v in brand["colores"].items()}
     out = []
     bubble = brand.get("_avatar") is not None
-    f = font("bold", 52 if bubble else 58, brand)
-    max_w = (W - CAP_X_AV - 90 - 64) if bubble else (W - 260)
+    f = font("bold", 48 if bubble else 58, brand)
+    max_w = (W - CAP_X_AV - 60 - 64) if bubble else (W - 260)
     tail = 22 if bubble else 0
     for text, t0, t1 in chunks:
         lines = wrap(text, f, max_w)
@@ -586,6 +586,21 @@ async def _tts(text, voice, rate, path):
     return words
 
 
+AUDIO_EXT = (".m4a", ".mp3", ".wav", ".aac", ".ogg", ".opus", ".mp4", ".mov", ".caf")
+
+
+def find_audio(folder, name):
+    """Busca el audio tal cual o con otra extensión (los móviles graban en m4a/opus/...)."""
+    p = folder / name
+    if p.exists():
+        return p
+    for ext in AUDIO_EXT:
+        q = (folder / name).with_suffix(ext)
+        if q.exists():
+            return q
+    return None
+
+
 def audio_duration(path):
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                           "-of", "default=nw=1:nk=1", str(path)], capture_output=True, text=True)
@@ -614,11 +629,11 @@ def make_avatar(foto, brand):
     glow = glow.filter(ImageFilter.GaussianBlur(3))
     # etiqueta con el nombre
     p = brand["presentador"]
-    f = font("bold", 28, brand)
+    f = font("bold", 32, brand)
     nombre = p.get("nombre", "")
-    tw = int(f.getlength(nombre)) + 36
-    tag = rounded((tw, 46), 23, acc + (255,))
-    ImageDraw.Draw(tag).text((tw / 2, 24), nombre, font=f, fill=colors["tinta"], anchor="mm")
+    tw = int(f.getlength(nombre)) + 40
+    tag = rounded((tw, 52), 26, acc + (255,))
+    ImageDraw.Draw(tag).text((tw / 2, 27), nombre, font=f, fill=colors["tinta"], anchor="mm")
     return dict(base=base, glow=glow, off=spad + pad, tag=tag)
 
 
@@ -647,6 +662,7 @@ def main():
     ap.add_argument("--velocidad", default="+5%", help="Velocidad de la voz (edge-tts)")
     ap.add_argument("--musica", default=None, help="MP3 de música de fondo (con licencia)")
     ap.add_argument("--preview", action="store_true", help="Solo PNG por escena, sin vídeo")
+    ap.add_argument("--sin-intro", action="store_true", help="No añadir la intro con el logo")
     args = ap.parse_args()
 
     if not shutil.which("ffmpeg") and not args.preview:
@@ -665,6 +681,15 @@ def main():
     # 1) duraciones (+ audio de voz)
     PAD_IN, PAD_OUT = 0.35, 0.45
     timeline, t = [], 0.0
+    intro = brand.get("intro") or {}
+    intro_img = None
+    if intro.get("imagen") and not args.sin_intro:
+        ip = Path(args.marca).parent / intro["imagen"]
+        if ip.exists():
+            intro_img = Image.open(ip).convert("RGB")
+            idur = float(intro.get("duracion", 2.0))
+            timeline.append(dict(sc={"tipo": "intro"}, start=0.0, dur=idur, audio=None, chunks=[], intro=True))
+            t = idur
     use_voice = args.voz and not args.preview
     if use_voice:
         try:
@@ -674,8 +699,11 @@ def main():
     for i, sc in enumerate(escenas):
         loc = sc.get("locucion", "").strip()
         bounds, apath = None, None
-        if sc.get("audio"):  # audio grabado por la clínica
-            apath = Path(args.guion).parent / sc["audio"]
+        rec = find_audio(Path(args.guion).parent, sc.get("audio")) if sc.get("audio") else None
+        if sc.get("audio") and not rec and not args.preview:
+            print(f"  Aviso: no encuentro el audio '{sc['audio']}' (escena {i + 1}); se usa duración estimada.")
+        if rec:  # voz grabada por el presentador
+            apath = rec
             speech = audio_duration(apath)
         elif use_voice and loc:
             apath = tmp / f"voz_{i:02}.mp3"
@@ -690,19 +718,42 @@ def main():
         timeline.append(dict(sc=sc, start=t, dur=dur, audio=apath, chunks=chunks))
         t += dur
     total = t
-    print(f"Duración total: {total:.1f} s en {len(escenas)} escenas")
+    print(f"Duración total: {total:.1f} s en {len(escenas)} escenas" + (" + intro" if intro_img else ""))
     if total > 90:
         print("AVISO: más de 90 s. Para Reels/TikTok se recomienda 30–60 s.")
 
     # 2) escenas -> capas
     bgs = [make_background(brand, 0), make_background(brand, 1)]
-    for i, tl in enumerate(timeline):
+    scenes_tl = [tl for tl in timeline if not tl.get("intro")]
+    for i, tl in enumerate(scenes_tl):
         tl["bg"] = bgs[i % 2].copy()
-        tl["bg"].alpha_composite(header(brand, i, len(timeline)), (0, 150))
-        tl["layers"] = build_scene(tl["sc"], brand, i, len(timeline))
+        tl["bg"].alpha_composite(header(brand, i, len(scenes_tl)), (0, 150))
+        tl["layers"] = build_scene(tl["sc"], brand, i, len(scenes_tl))
         tl["caps"] = caption_layers([(c, a - tl["start"], b - tl["start"]) for c, a, b in tl["chunks"]], brand)
 
+    if intro_img is not None:
+        lw = 1000
+        logo = intro_img.resize((lw, int(intro_img.height * lw / intro_img.width)), Image.LANCZOS)
+        intro_base = Image.new("RGB", (W, H), (0, 0, 0))
+        intro_base.paste(logo, ((W - lw) // 2, (H - logo.height) // 2 - 60))
+        intro_black = Image.new("RGB", (W, H), (0, 0, 0))
+
+    def intro_frame(lt):
+        """Logo neón que 'se enciende' con un parpadeo y queda brillando."""
+        flicker = [(0.00, 0.0), (0.18, 0.0), (0.24, 0.55), (0.30, 0.05), (0.40, 0.8),
+                   (0.46, 0.25), (0.60, 1.0)]
+        k = 1.0
+        for (t0, v0), (t1, v1) in zip(flicker, flicker[1:]):
+            if t0 <= lt < t1:
+                k = v0 + (v1 - v0) * (lt - t0) / (t1 - t0)
+                break
+        if lt >= 0.60:
+            k = 0.92 + 0.08 * math.sin((lt - 0.6) * 9)
+        return Image.blend(intro_black, intro_base, max(0.0, min(1.0, k))).convert("RGBA")
+
     def render_frame(tl, lt, with_caps=True):
+        if tl.get("intro"):
+            return intro_frame(lt)
         fr = tl["bg"].copy()
         for L in tl["layers"]:
             im, x, y = L.frame_img(lt)
@@ -714,7 +765,7 @@ def main():
         av = brand.get("_avatar")
         cierre = tl["sc"].get("tipo") == "cierre"
         if av:
-            cy = 1330 if cierre else CAPTION_Y_AV
+            cy = 1335 if cierre else CAPTION_Y_AV
         else:
             cy = 1330 if cierre else CAPTION_Y  # en el cierre, por encima del aviso legal
         speaking = None
@@ -743,7 +794,7 @@ def main():
         return fr
 
     if args.preview:
-        for i, tl in enumerate(timeline):
+        for i, tl in enumerate(scenes_tl):
             fr = render_frame(tl, tl["dur"] - 0.3, with_caps=False)
             if tl["caps"]:  # mostrar el último subtítulo sobre la escena completa
                 last = tl["caps"][-1]
@@ -754,7 +805,7 @@ def main():
         return
 
     # portada
-    render_frame(timeline[0], 3.0, with_caps=False).convert("RGB").save(out / f"{slug}_portada.png")
+    render_frame(scenes_tl[0], 3.0, with_caps=False).convert("RGB").save(out / f"{slug}_portada.png")
 
     # 3) audio final
     audio_path = None

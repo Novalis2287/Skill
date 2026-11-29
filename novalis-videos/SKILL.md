@@ -29,9 +29,11 @@ conforme a la normativa de publicidad sanitaria.
 4. **Vista previa.** `python scripts/render.py videos/<slug>/guion.json -o videos/<slug> --preview`
    genera un PNG por escena. Revísalos (texto cortado, solapes) y enséñalos al usuario.
 5. **Render.** `python scripts/render.py videos/<slug>/guion.json -o videos/<slug> [--voz]`
-   - **Voz del Dr. Aguirre (recomendado):** entrega al usuario la locución de cada escena
-     para que la grabe (un archivo por escena, p. ej. `voz1.m4a`… desde el móvil vale) y
-     añade `"audio": "voz1.m4a"` a cada escena; la duración se ajusta a la grabación.
+   - **Voz del Dr. Aguirre (recomendado):** añade `"audio": "vozN.m4a"` a cada escena y escribe
+     `videos/<slug>/GRABACION.md` con la locución de cada bloque y los consejos de grabación
+     (modelo: `ejemplos/GRABACION-cuidados-tras-implante.md`). Muéstrale ese guion al usuario.
+     Cuando envíe los audios (cualquier formato: m4a, mp3, wav, ogg…), ponlos junto al guion y
+     renderiza: cada escena dura lo que su audio y los subtítulos se reparten sobre él.
    - `--voz` usa voz neural gratuita (edge-tts, requiere internet). Voces recomendadas:
      `es-ES-ElviraNeural` (femenina, por defecto), `es-ES-AlvaroNeural` (masculina).
      Si no hay conexión, el vídeo sale solo con subtítulos (válido: la mayoría lo ve sin sonido).
@@ -67,7 +69,10 @@ resaltarlas con el color de acento en títulos.
 Iconos: `diente`, `implante`, `alineador`, `sonrisa`, `cepillo`, `check`, `alerta`, `reloj`,
 `calendario`, `estrella`, `pregunta`, `comida`, `escudo`.
 
-## Marca
+## Marca e intro
+
+Todos los vídeos empiezan con una intro de 2 s: el logo neón (`assets/logo-neon.jpg`) se
+«enciende» con un parpadeo sobre negro (`intro` en `marca.json`; `--sin-intro` la omite).
 
 `assets/marca.json` define nombre, lema, colores, logo (PNG con transparencia en `assets/`),
 fuentes, CTA, contacto, aviso legal, voz y música. Si el usuario aporta su logo o colores
