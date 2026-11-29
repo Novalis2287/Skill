@@ -1,0 +1,67 @@
+{
+  "titulo": "5 cuidados tras colocarte un implante",
+  "publico": "Pacientes recién intervenidos (primeras 72 h)",
+  "objetivo": "Reducir dudas y llamadas post-operatorias; favorecer una buena cicatrización",
+  "escenas": [
+    {
+      "tipo": "portada",
+      "etiqueta": "Implantología",
+      "icono": "implante",
+      "titulo": "5 cuidados tras tu *implante*",
+      "subtitulo": "Lo que debes hacer en las primeras 72 horas",
+      "locucion": "¿Te acaban de colocar un implante? Estos cinco cuidados te ayudan a cicatrizar mejor."
+    },
+    {
+      "tipo": "punto",
+      "numero": 1,
+      "icono": "alerta",
+      "titulo": "Frío, no *calor*",
+      "texto": "Aplica frío por fuera de la mejilla, 10 minutos sí y 10 no, durante las primeras horas.",
+      "locucion": "Uno. Aplica frío por fuera de la mejilla, diez minutos sí y diez no, durante las primeras horas."
+    },
+    {
+      "tipo": "punto",
+      "numero": 2,
+      "icono": "comida",
+      "titulo": "Dieta *blanda* y templada",
+      "texto": "Purés, cremas y yogures. Evita lo caliente, lo duro y masticar por esa zona.",
+      "locucion": "Dos. Come blando y templado: purés, cremas o yogures. Evita lo caliente y no mastiques por esa zona."
+    },
+    {
+      "tipo": "punto",
+      "numero": 3,
+      "icono": "cepillo",
+      "titulo": "Higiene *suave*",
+      "texto": "Cepilla el resto de la boca con normalidad y sigue las pautas de enjuague que te indicamos.",
+      "locucion": "Tres. Cepilla el resto de la boca con normalidad, con suavidad junto al implante, y sigue las pautas de enjuague que te dimos."
+    },
+    {
+      "tipo": "mito",
+      "mito": "Si no duele, puedo fumar con normalidad.",
+      "realidad": "El tabaco *retrasa la cicatrización* y aumenta el riesgo de fracaso del implante.",
+      "locucion": "Cuatro. Mito: si no duele, puedo fumar. Realidad: el tabaco retrasa la cicatrización y aumenta el riesgo de fracaso del implante."
+    },
+    {
+      "tipo": "lista",
+      "titulo": "5. Llámanos si notas…",
+      "icono_items": "alerta",
+      "items": [
+        "Sangrado que no cede con presión",
+        "Fiebre o hinchazón que aumenta tras 72 h",
+        "Dolor que no mejora con la medicación pautada"
+      ],
+      "locucion": "Y cinco. Llámanos si tienes un sangrado que no cede, fiebre o hinchazón que aumenta pasados tres días, o dolor que no mejora con la medicación."
+    },
+    {
+      "tipo": "cierre",
+      "icono": "sonrisa",
+      "titulo": "Estamos *contigo* en cada paso",
+      "cta": "Escríbenos tus dudas",
+      "locucion": "Guarda este vídeo y, si tienes cualquier duda, escríbenos. En Novalis estamos contigo en cada paso."
+    }
+  ],
+  "publicacion": {
+    "texto": "¿Te acaban de colocar un implante? 🦷 Guarda estos 5 cuidados para las primeras 72 horas. Y recuerda: ante cualquier duda, llámanos.",
+    "hashtags": ["#implantesdentales", "#implantologia", "#saludbucal", "#dentista", "#Novalis"]
+  }
+}

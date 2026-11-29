@@ -1,0 +1,22 @@
+{
+  "nombre": "Novalis",
+  "lema": "Implantología · Ortodoncia invisible · Estética dental",
+  "logo": null,
+  "colores": {
+    "fondo1": "#0E3B43",
+    "fondo2": "#1B6F78",
+    "acento": "#7FE0D2",
+    "texto": "#FFFFFF",
+    "tarjeta": "#FFFFFF",
+    "tinta": "#0E2A30"
+  },
+  "fuentes": {
+    "bold": null,
+    "regular": null
+  },
+  "cta": "Pide tu cita de valoración",
+  "contacto": "@novalis · Enlace en la bio",
+  "aviso_legal": "Contenido informativo. No sustituye la valoración de tu odontólogo. Cada caso es diferente y los resultados pueden variar.",
+  "voz": "es-ES-ElviraNeural",
+  "musica": null
+}
