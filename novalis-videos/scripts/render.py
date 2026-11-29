@@ -661,7 +661,8 @@ def main():
                     p = pill if k >= 1 else pill.copy()
                     if k < 1:
                         p.putalpha(p.getchannel("A").point(lambda v: int(v * k)))
-                    fr.alpha_composite(p, ((W - pill.width) // 2, CAPTION_Y - pill.height // 2 + int(12 * (1 - k))))
+                    cy = 1330 if tl["sc"].get("tipo") == "cierre" else CAPTION_Y  # en el cierre, por encima del aviso legal
+                    fr.alpha_composite(p, ((W - pill.width) // 2, cy - pill.height // 2 + int(12 * (1 - k))))
         return fr
 
     if args.preview:
