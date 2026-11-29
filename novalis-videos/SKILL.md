@@ -34,9 +34,15 @@ conforme a la normativa de publicidad sanitaria.
      (modelo: `ejemplos/GRABACION-cuidados-tras-implante.md`). Muéstrale ese guion al usuario.
      Cuando envíe los audios (cualquier formato: m4a, mp3, wav, ogg…), ponlos junto al guion y
      renderiza: cada escena dura lo que su audio y los subtítulos se reparten sobre él.
-   - `--voz` usa voz neural gratuita (edge-tts, requiere internet). Voces recomendadas:
-     `es-ES-ElviraNeural` (femenina, por defecto), `es-ES-AlvaroNeural` (masculina).
-     Si no hay conexión, el vídeo sale solo con subtítulos (válido: la mayoría lo ve sin sonido).
+   - **Voz sintética masculina, castellano de España (gratis):**
+     - `--voz --voz-id es-ES-AlvaroNeural` → Microsoft Álvaro (edge-tts, requiere internet).
+       La más natural; sincroniza los subtítulos palabra a palabra.
+     - `--piper modelo.onnx` → Piper, local y sin internet. Modelos en
+       huggingface.co/rhasspy/piper-voices (es/es_ES): `davefx/medium` (hombre, la mejor de
+       Piper), `sharvard/medium` con `--piper-speaker 0` (hombre), `carlfm/x_low` (baja calidad).
+       Descarga el `.onnx` y su `.onnx.json` a la misma carpeta.
+     - Si no hay voz, el vídeo sale solo con subtítulos (válido: la mayoría lo ve sin sonido).
+     - En redes, indica en el texto del post que la voz es sintética si no es la del doctor.
    - `--musica pista.mp3`: solo música con licencia de uso comercial.
 6. **Publicación.** Entrega `<slug>.mp4`, `<slug>_portada.png`, `<slug>.srt` y escribe en
    `videos/<slug>/publicacion.txt` el texto del post (gancho + valor + CTA, ≤ 2 200 car.),
@@ -71,8 +77,8 @@ Iconos: `diente`, `implante`, `alineador`, `sonrisa`, `cepillo`, `check`, `alert
 
 ## Marca e intro
 
-Todos los vídeos empiezan con una intro de 2 s: el logo neón (`assets/logo-neon.jpg`) se
-«enciende» con un parpadeo sobre negro (`intro` en `marca.json`; `--sin-intro` la omite).
+Intro opcional (desactivada): el logo neón (`assets/logo-neon.jpg`) se «enciende» sobre negro.
+Para activarla, pon en `marca.json` `"intro": {"imagen": "logo-neon.jpg", "duracion": 2.0}`.
 
 `assets/marca.json` define nombre, lema, colores, logo (PNG con transparencia en `assets/`),
 fuentes, CTA, contacto, aviso legal, voz y música. Si el usuario aporta su logo o colores

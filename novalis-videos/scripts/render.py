@@ -31,8 +31,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1080, 1920
-AV = 290          # diámetro de la miniatura del presentador
-AV_X = 90         # margen izquierdo de la miniatura
+AV = 370          # diámetro de la miniatura del presentador
+AV_X = 50         # margen izquierdo de la miniatura
 FPS = 30
 SKILL_DIR = Path(__file__).resolve().parent.parent
 
@@ -358,13 +358,13 @@ def build_scene(sc, brand, idx, total):
     CW = W - 180  # ancho útil (márgenes de 90 px; zona segura de Reels/TikTok)
 
     if tipo == "portada":
-        hs = 380  # halo del icono
-        ic = icon(sc.get("icono", "diente"), 260, txt + (255,), acc + (255,))
+        hs = 300  # halo del icono
+        ic = icon(sc.get("icono", "diente"), 200, txt + (255,), acc + (255,))
         halo = Image.new("RGBA", (hs, hs), (0, 0, 0, 0))
         ImageDraw.Draw(halo).ellipse([0, 0, hs - 1, hs - 1], fill=acc + (60,))
-        halo.alpha_composite(ic, ((hs - 260) // 2, (hs - 260) // 2))
-        layers.append(Layer(halo, (W - hs) / 2, 300, 0.0, scale_in=True, dy=0))
-        y = 300 + hs + 30
+        halo.alpha_composite(ic, ((hs - 200) // 2, (hs - 200) // 2))
+        layers.append(Layer(halo, (W - hs) / 2, 290, 0.0, scale_in=True, dy=0))
+        y = 290 + hs + 25
         if sc.get("etiqueta"):
             f = font("bold", 34, brand)
             lw = int(f.getlength(sc["etiqueta"].upper())) + 70
@@ -372,7 +372,7 @@ def build_scene(sc, brand, idx, total):
             ImageDraw.Draw(pill).text((lw / 2, 36), sc["etiqueta"].upper(), font=f, fill=ink, anchor="mm")
             layers.append(Layer(pill, (W - lw) / 2, y, 0.15))
             y += 95
-        t = text_block(sc["titulo"], "bold", 104, CW, txt, brand, max_lines=3, highlight=acc)
+        t = text_block(sc["titulo"], "bold", 96, CW, txt, brand, max_lines=3, highlight=acc)
         layers.append(Layer(t, 90, y, 0.25))
         y += t.height + 20
         if sc.get("subtitulo"):
@@ -417,9 +417,9 @@ def build_scene(sc, brand, idx, total):
         y = 380
         for k, (lab, val, col) in enumerate([("MITO", sc["mito"], (226, 92, 92)),
                                               ("REALIDAD", sc["realidad"], acc)]):
-            body = text_block(val, "bold" if k else "regular", 56, CW - 100, ink, brand, 4,
+            body = text_block(val, "bold" if k else "regular", 50, CW - 100, ink, brand, 4,
                               align="left", highlight=colors["fondo1"] if k else None)
-            h = body.height + 150
+            h = body.height + 140
             c = rounded((CW, h), 40, card + (255,))
             cd = ImageDraw.Draw(c)
             f = font("bold", 34, brand)
@@ -429,7 +429,7 @@ def build_scene(sc, brand, idx, total):
             c.alpha_composite(body, (50, 120))
             sh, pad = shadow(c)
             layers.append(Layer(sh, 90 - pad, y - pad, 0.0 if k == 0 else 1.2))
-            y += h + 40
+            y += h + 28
 
     elif tipo == "lista":
         if sc.get("titulo"):
@@ -450,11 +450,11 @@ def build_scene(sc, brand, idx, total):
             y += h + 20
 
     elif tipo == "cierre":
-        ic = icon(sc.get("icono", "sonrisa"), 240, txt + (255,), acc + (255,))
-        layers.append(Layer(ic, (W - 240) / 2, 360, 0.0, scale_in=True, dy=0))
-        t = text_block(sc.get("titulo", "¿Tienes dudas?"), "bold", 92, CW, txt, brand, 3, highlight=acc)
-        layers.append(Layer(t, 90, 640, 0.15))
-        y = 680 + t.height
+        ic = icon(sc.get("icono", "sonrisa"), 170, txt + (255,), acc + (255,))
+        layers.append(Layer(ic, (W - 170) / 2, 320, 0.0, scale_in=True, dy=0))
+        t = text_block(sc.get("titulo", "¿Tienes dudas?"), "bold", 84, CW, txt, brand, 3, highlight=acc)
+        layers.append(Layer(t, 90, 520, 0.15))
+        y = 550 + t.height
         cta = sc.get("cta", brand.get("cta", "Pide tu cita"))
         f = font("bold", 52, brand)
         bw = int(f.getlength(cta)) + 140
@@ -482,8 +482,8 @@ def caption_layers(chunks, brand):
     colors = {k: hex2rgb(v) for k, v in brand["colores"].items()}
     out = []
     bubble = brand.get("_avatar") is not None
-    f = font("bold", 48 if bubble else 58, brand)
-    max_w = (W - CAP_X_AV - 60 - 64) if bubble else (W - 260)
+    f = font("bold", 46 if bubble else 58, brand)
+    max_w = (W - CAP_X_AV - 40 - 60) if bubble else (W - 260)
     tail = 22 if bubble else 0
     for text, t0, t1 in chunks:
         lines = wrap(text, f, max_w)
@@ -513,8 +513,8 @@ def caption_layers(chunks, brand):
 
 
 CAPTION_Y = 1470  # centro de los subtítulos: bajo el contenido y por encima de la UI inferior de Reels/TikTok
-CAPTION_Y_AV = 1420  # con presentador: fila miniatura + bocadillo algo más arriba
-CAP_X_AV = AV_X + AV + 22  # x del bocadillo junto a la miniatura
+CAPTION_Y_AV = 1400  # con presentador: fila miniatura + bocadillo algo más arriba
+CAP_X_AV = AV_X + AV + 18  # x del bocadillo junto a la miniatura
 
 
 def split_chunks(text, max_words=5):
@@ -569,13 +569,25 @@ def srt_time(t):
 
 # ---------------------------------------------------------------- voz
 
+PROXY = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
+
+
+def piper_tts(text, model, path, speaker=None, length_scale=1.0):
+    """Voz local y gratuita con Piper (pip install piper-tts). Sin internet."""
+    cmd = [sys.executable, "-m", "piper", "-m", str(model), "-f", str(path),
+           "--length-scale", str(length_scale)]
+    if speaker is not None:
+        cmd += ["-s", str(speaker)]
+    subprocess.run(cmd, input=text.encode("utf-8"), check=True, capture_output=True)
+
+
 async def _tts(text, voice, rate, path):
     import edge_tts
     words = []
     try:
-        com = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary")
+        com = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary", proxy=PROXY)
     except TypeError:
-        com = edge_tts.Communicate(text, voice, rate=rate)
+        com = edge_tts.Communicate(text, voice, rate=rate, proxy=PROXY)
     with open(path, "wb") as fh:
         async for ch in com.stream():
             if ch["type"] == "audio":
@@ -660,6 +672,9 @@ def main():
     ap.add_argument("--voz", action="store_true", help="Generar locución con edge-tts")
     ap.add_argument("--voz-id", default=None, help="Voz edge-tts (p.ej. es-ES-ElviraNeural)")
     ap.add_argument("--velocidad", default="+5%", help="Velocidad de la voz (edge-tts)")
+    ap.add_argument("--piper", default=None, help="Modelo Piper .onnx (voz local gratuita, sin internet)")
+    ap.add_argument("--piper-speaker", default=None, help="Locutor del modelo Piper (p.ej. 0 = hombre en sharvard)")
+    ap.add_argument("--piper-velocidad", type=float, default=1.0, help="Piper: >1 más lento, <1 más rápido")
     ap.add_argument("--musica", default=None, help="MP3 de música de fondo (con licencia)")
     ap.add_argument("--preview", action="store_true", help="Solo PNG por escena, sin vídeo")
     ap.add_argument("--sin-intro", action="store_true", help="No añadir la intro con el logo")
@@ -704,6 +719,10 @@ def main():
             print(f"  Aviso: no encuentro el audio '{sc['audio']}' (escena {i + 1}); se usa duración estimada.")
         if rec:  # voz grabada por el presentador
             apath = rec
+            speech = audio_duration(apath)
+        elif args.piper and loc and not args.preview:
+            apath = tmp / f"voz_{i:02}.wav"
+            piper_tts(loc.replace("*", ""), args.piper, apath, args.piper_speaker, args.piper_velocidad)
             speech = audio_duration(apath)
         elif use_voice and loc:
             apath = tmp / f"voz_{i:02}.mp3"
@@ -765,7 +784,7 @@ def main():
         av = brand.get("_avatar")
         cierre = tl["sc"].get("tipo") == "cierre"
         if av:
-            cy = 1335 if cierre else CAPTION_Y_AV
+            cy = 1290 if cierre else CAPTION_Y_AV
         else:
             cy = 1330 if cierre else CAPTION_Y  # en el cierre, por encima del aviso legal
         speaking = None

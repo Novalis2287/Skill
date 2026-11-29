@@ -24,8 +24,5 @@
     "cargo": "Odontólogo · Novalis",
     "foto": "presentador.jpg"
   },
-  "intro": {
-    "imagen": "logo-neon.jpg",
-    "duracion": 2.0
-  }
+  "intro": null
 }
