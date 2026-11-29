@@ -1,7 +1,7 @@
 {
   "titulo": "5 cuidados tras colocarte un implante",
-  "publico": "Pacientes recién intervenidos (primeras 72 h)",
-  "objetivo": "Reducir dudas y llamadas post-operatorias; favorecer una buena cicatrización",
+  "publico": "Público general: personas que se van a poner o se acaban de poner un implante",
+  "objetivo": "Explicar los cuidados de las primeras 72 h y cuándo consultar al dentista",
   "escenas": [
     {
       "tipo": "portada",
@@ -9,7 +9,7 @@
       "icono": "implante",
       "titulo": "5 cuidados tras tu *implante*",
       "subtitulo": "Lo que debes hacer en las primeras 72 horas",
-      "locucion": "¿Te acaban de colocar un implante? Estos cinco cuidados te ayudan a cicatrizar mejor."
+      "locucion": "Soy el doctor Martín Aguirre. Si te acaban de poner un implante, estos cinco cuidados te ayudan a cicatrizar mejor."
     },
     {
       "tipo": "punto",
@@ -32,8 +32,8 @@
       "numero": 3,
       "icono": "cepillo",
       "titulo": "Higiene *suave*",
-      "texto": "Cepilla el resto de la boca con normalidad y sigue las pautas de enjuague que te indicamos.",
-      "locucion": "Tres. Cepilla el resto de la boca con normalidad, con suavidad junto al implante, y sigue las pautas de enjuague que te dimos."
+      "texto": "Cepilla el resto de la boca con normalidad y sigue las pautas de enjuague de tu dentista.",
+      "locucion": "Tres. Cepilla el resto de la boca con normalidad, con suavidad junto al implante, y sigue las pautas de enjuague que te indique tu dentista."
     },
     {
       "tipo": "mito",
@@ -43,25 +43,25 @@
     },
     {
       "tipo": "lista",
-      "titulo": "5. Llámanos si notas…",
+      "titulo": "5. Consulta a tu dentista si notas…",
       "icono_items": "alerta",
       "items": [
         "Sangrado que no cede con presión",
         "Fiebre o hinchazón que aumenta tras 72 h",
         "Dolor que no mejora con la medicación pautada"
       ],
-      "locucion": "Y cinco. Llámanos si tienes un sangrado que no cede, fiebre o hinchazón que aumenta pasados tres días, o dolor que no mejora con la medicación."
+      "locucion": "Y cinco. Consulta a tu dentista si tienes un sangrado que no cede, fiebre o hinchazón que aumenta pasados tres días, o dolor que no mejora con la medicación."
     },
     {
       "tipo": "cierre",
       "icono": "sonrisa",
-      "titulo": "Estamos *contigo* en cada paso",
-      "cta": "Escríbenos tus dudas",
-      "locucion": "Guarda este vídeo y, si tienes cualquier duda, escríbenos. En Novalis estamos contigo en cada paso."
+      "titulo": "Guárdalo para *cuando lo necesites*",
+      "cta": "Síguenos para más consejos",
+      "locucion": "Guarda este vídeo, compártelo con quien lo necesite y síguenos para más consejos de salud dental."
     }
   ],
   "publicacion": {
-    "texto": "¿Te acaban de colocar un implante? 🦷 Guarda estos 5 cuidados para las primeras 72 horas. Y recuerda: ante cualquier duda, llámanos.",
+    "texto": "¿Te van a poner un implante o te lo acaban de poner? 🦷 El Dr. Martín Aguirre te explica los 5 cuidados clave de las primeras 72 horas. Guárdalo y compártelo con quien lo necesite.",
     "hashtags": ["#implantesdentales", "#implantologia", "#saludbucal", "#dentista", "#NovalisClinicaDental"]
   }
 }

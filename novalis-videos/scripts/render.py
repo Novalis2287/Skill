@@ -31,6 +31,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1080, 1920
+AV = 210          # diámetro de la miniatura del presentador
+AV_X = 90         # margen izquierdo de la miniatura
 FPS = 30
 SKILL_DIR = Path(__file__).resolve().parent.parent
 
@@ -356,22 +358,26 @@ def build_scene(sc, brand, idx, total):
     CW = W - 180  # ancho útil (márgenes de 90 px; zona segura de Reels/TikTok)
 
     if tipo == "portada":
-        ic = icon(sc.get("icono", "diente"), 300, txt + (255,), acc + (255,))
-        halo = Image.new("RGBA", (440, 440), (0, 0, 0, 0))
-        ImageDraw.Draw(halo).ellipse([0, 0, 439, 439], fill=acc + (60,))
-        halo.alpha_composite(ic, (70, 70))
-        layers.append(Layer(halo, (W - 440) / 2, 300, 0.0, scale_in=True, dy=0))
+        hs = 380  # halo del icono
+        ic = icon(sc.get("icono", "diente"), 260, txt + (255,), acc + (255,))
+        halo = Image.new("RGBA", (hs, hs), (0, 0, 0, 0))
+        ImageDraw.Draw(halo).ellipse([0, 0, hs - 1, hs - 1], fill=acc + (60,))
+        halo.alpha_composite(ic, ((hs - 260) // 2, (hs - 260) // 2))
+        layers.append(Layer(halo, (W - hs) / 2, 300, 0.0, scale_in=True, dy=0))
+        y = 300 + hs + 30
         if sc.get("etiqueta"):
             f = font("bold", 34, brand)
             lw = int(f.getlength(sc["etiqueta"].upper())) + 70
             pill = rounded((lw, 70), 35, acc + (255,))
             ImageDraw.Draw(pill).text((lw / 2, 36), sc["etiqueta"].upper(), font=f, fill=ink, anchor="mm")
-            layers.append(Layer(pill, (W - lw) / 2, 770, 0.15))
-        t = text_block(sc["titulo"], "bold", 104, CW, txt, brand, max_lines=4, highlight=acc)
-        layers.append(Layer(t, 90, 865, 0.25))
+            layers.append(Layer(pill, (W - lw) / 2, y, 0.15))
+            y += 95
+        t = text_block(sc["titulo"], "bold", 104, CW, txt, brand, max_lines=3, highlight=acc)
+        layers.append(Layer(t, 90, y, 0.25))
+        y += t.height + 20
         if sc.get("subtitulo"):
-            s = text_block(sc["subtitulo"], "regular", 48, CW, mix(txt, colors["fondo1"], 0.2), brand, 3)
-            layers.append(Layer(s, 90, 885 + t.height + 20, 0.45))
+            s = text_block(sc["subtitulo"], "regular", 48, CW, mix(txt, colors["fondo1"], 0.2), brand, 2)
+            layers.append(Layer(s, 90, y, 0.45))
 
     elif tipo in ("punto", "paso"):
         tt = text_block(sc["titulo"], "bold", 80, CW - 100, ink, brand, 3, align="left", highlight=colors["fondo1"])
@@ -427,21 +433,21 @@ def build_scene(sc, brand, idx, total):
 
     elif tipo == "lista":
         if sc.get("titulo"):
-            t = text_block(sc["titulo"], "bold", 76, CW, txt, brand, 3, highlight=acc)
+            t = text_block(sc["titulo"], "bold", 68, CW, txt, brand, 2, highlight=acc)
             layers.append(Layer(t, 90, 360, 0.0))
-            y = 380 + t.height + 40
+            y = 370 + t.height + 30
         else:
             y = 420
         items = sc["items"][:5]
         per = max(0.5, (sc.get("_dur", 6) - 1.5) / max(1, len(items)))
         for i, it in enumerate(items):
-            body = text_block(it, "bold", 46, CW - 190, ink, brand, 3, align="left")
-            h = max(140, body.height + 60)
+            body = text_block(it, "bold", 44, CW - 190, ink, brand, 2, align="left")
+            h = max(120, body.height + 44)
             c = rounded((CW, h), 34, card + (255,))
             c.alpha_composite(icon(sc.get("icono_items", "check"), 84, ink + (255,), acc + (255,)), (34, (h - 84) // 2))
             c.alpha_composite(body, (150, (h - body.height) // 2 + 4))
             layers.append(Layer(c, 90, y, 0.3 + i * per))
-            y += h + 26
+            y += h + 20
 
     elif tipo == "cierre":
         ic = icon(sc.get("icono", "sonrisa"), 240, txt + (255,), acc + (255,))
@@ -475,22 +481,40 @@ def caption_layers(chunks, brand):
     """Pre-renderiza cada fragmento de subtítulo como una 'píldora'."""
     colors = {k: hex2rgb(v) for k, v in brand["colores"].items()}
     out = []
-    f = font("bold", 58, brand)
+    bubble = brand.get("_avatar") is not None
+    f = font("bold", 52 if bubble else 58, brand)
+    max_w = (W - CAP_X_AV - 90 - 64) if bubble else (W - 260)
+    tail = 22 if bubble else 0
     for text, t0, t1 in chunks:
-        lines = wrap(text, f, W - 260)
+        lines = wrap(text, f, max_w)
+        if len(lines) == 2:  # equilibrar: evitar una palabra suelta en la 2.ª línea
+            mw = max_w
+            while mw > 200:
+                trial = wrap(text, f, mw - 20)
+                if len(trial) > 2:
+                    break
+                lines, mw = trial, mw - 20
         asc, desc = f.getmetrics()
         lh = int((asc + desc) * 1.12)
-        bw = int(max(f.getlength(l) for l in lines)) + 70
+        bw = int(max(f.getlength(l) for l in lines)) + 64
         bh = lh * len(lines) + 40
-        pill = rounded((bw, bh), 30, colors["tinta"] + (215,))
+        pill = Image.new("RGBA", (bw + tail, bh), (0, 0, 0, 0))
+        pill.alpha_composite(rounded((bw, bh), 30, colors["tinta"] + (225,)), (tail, 0))
         d = ImageDraw.Draw(pill)
+        if bubble:  # pico del bocadillo apuntando al presentador
+            d.polygon([(0, bh / 2), (tail + 2, bh / 2 - 18), (tail + 2, bh / 2 + 18)], fill=colors["tinta"] + (225,))
         for i, l in enumerate(lines):
-            d.text((bw / 2, 22 + i * lh + lh / 2), l, font=f, fill=(255, 255, 255), anchor="mm")
+            if bubble:
+                d.text((tail + 32, 20 + i * lh + lh / 2), l, font=f, fill=(255, 255, 255), anchor="lm")
+            else:
+                d.text((bw / 2, 22 + i * lh + lh / 2), l, font=f, fill=(255, 255, 255), anchor="mm")
         out.append((pill, t0, t1))
     return out
 
 
 CAPTION_Y = 1470  # centro de los subtítulos: bajo el contenido y por encima de la UI inferior de Reels/TikTok
+CAPTION_Y_AV = 1420  # con presentador: fila miniatura + bocadillo algo más arriba
+CAP_X_AV = AV_X + AV + 22  # x del bocadillo junto a la miniatura
 
 
 def split_chunks(text, max_words=5):
@@ -569,6 +593,35 @@ def audio_duration(path):
 
 # ---------------------------------------------------------------- principal
 
+def make_avatar(foto, brand):
+    """Miniatura circular del presentador: versión en reposo y halo 'hablando'."""
+    colors = {k: hex2rgb(v) for k, v in brand["colores"].items()}
+    acc, txt = colors["acento"], colors["texto"]
+    pad = 40
+    S = AV + pad * 2
+    ph = Image.open(foto).convert("RGB")
+    side = min(ph.size)
+    ph = ph.crop(((ph.width - side) // 2, 0, (ph.width - side) // 2 + side, side)).resize((AV - 16, AV - 16), Image.LANCZOS)
+    m = Image.new("L", (AV - 16, AV - 16), 0)
+    ImageDraw.Draw(m).ellipse([0, 0, AV - 17, AV - 17], fill=255)
+    base = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    ImageDraw.Draw(base).ellipse([pad, pad, pad + AV - 1, pad + AV - 1], fill=txt + (255,))
+    base.paste(ph, (pad + 8, pad + 8), m)
+    base, spad = shadow(base, blur=16, alpha=80, offset=(0, 8))
+    glow = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    o = spad + pad - 12
+    ImageDraw.Draw(glow).ellipse([o, o, o + AV + 23, o + AV + 23], outline=acc + (255,), width=8)
+    glow = glow.filter(ImageFilter.GaussianBlur(3))
+    # etiqueta con el nombre
+    p = brand["presentador"]
+    f = font("bold", 28, brand)
+    nombre = p.get("nombre", "")
+    tw = int(f.getlength(nombre)) + 36
+    tag = rounded((tw, 46), 23, acc + (255,))
+    ImageDraw.Draw(tag).text((tw / 2, 24), nombre, font=f, fill=colors["tinta"], anchor="mm")
+    return dict(base=base, glow=glow, off=spad + pad, tag=tag)
+
+
 def load_brand(path):
     brand = json.loads(Path(path).read_text(encoding="utf-8"))
     logo = brand.get("logo")
@@ -577,6 +630,10 @@ def load_brand(path):
         lp = (Path(path).parent / logo)
         if lp.exists():
             brand["_logo_img"] = Image.open(lp).convert("RGBA")
+    brand["_avatar"] = None
+    pres = brand.get("presentador") or {}
+    if pres.get("foto") and (Path(path).parent / pres["foto"]).exists():
+        brand["_avatar"] = make_avatar(Path(path).parent / pres["foto"], brand)
     return brand
 
 
@@ -654,15 +711,35 @@ def main():
                     fr.alpha_composite(im, (x, y))
                 else:
                     fr.paste(im, (x, y), im)
+        av = brand.get("_avatar")
+        cierre = tl["sc"].get("tipo") == "cierre"
+        if av:
+            cy = 1330 if cierre else CAPTION_Y_AV
+        else:
+            cy = 1330 if cierre else CAPTION_Y  # en el cierre, por encima del aviso legal
+        speaking = None
         if with_caps:
             for pill, a, b in tl["caps"]:
                 if a <= lt < b:
-                    k = ease_out((lt - a) / 0.12)
-                    p = pill if k >= 1 else pill.copy()
-                    if k < 1:
-                        p.putalpha(p.getchannel("A").point(lambda v: int(v * k)))
-                    cy = 1330 if tl["sc"].get("tipo") == "cierre" else CAPTION_Y  # en el cierre, por encima del aviso legal
-                    fr.alpha_composite(p, ((W - pill.width) // 2, cy - pill.height // 2 + int(12 * (1 - k))))
+                    speaking = (pill, a)
+        if av:
+            ax, ay = AV_X - av["off"], cy - AV // 2 - av["off"]
+            if speaking:  # halo que late mientras habla
+                k = 0.55 + 0.45 * math.sin(lt * 7.5)
+                g = av["glow"].copy()
+                g.putalpha(g.getchannel("A").point(lambda v: int(v * k)))
+                fr.alpha_composite(g, (ax, ay))
+            fr.alpha_composite(av["base"], (ax, ay))
+            tag = av["tag"]
+            fr.alpha_composite(tag, (AV_X + AV // 2 - tag.width // 2, cy + AV // 2 - 18))
+        if speaking:
+            pill, a = speaking
+            k = ease_out((lt - a) / 0.12)
+            p = pill if k >= 1 else pill.copy()
+            if k < 1:
+                p.putalpha(p.getchannel("A").point(lambda v: int(v * k)))
+            x = CAP_X_AV if av else (W - pill.width) // 2
+            fr.alpha_composite(p, (x, cy - pill.height // 2 + int(12 * (1 - k))))
         return fr
 
     if args.preview:

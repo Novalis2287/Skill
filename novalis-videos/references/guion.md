@@ -18,13 +18,14 @@
 - Tono: cercano, tranquilizador, profesional. Nunca alarmista ni de venta agresiva.
 - Numera ("Uno.", "Dos.") cuando el título promete una cantidad: ayuda a retener.
 
-## Según el público
+## Público y voz
 
-| Público | Enfoque | CTA típico |
-|---|---|---|
-| Paciente potencial | resolver dudas y miedos, explicar el proceso | "Pide tu cita de valoración" |
-| Paciente en tratamiento | cuidados, qué es normal y qué no | "Escríbenos tus dudas" |
-| Paciente tras tratamiento | mantenimiento, revisiones | "Reserva tu revisión" |
+- El vídeo es para **cualquier persona**, sea o no paciente de Novalis. Nada de "te dimos",
+  "en tu próxima cita con nosotros": usa "tu dentista", "consulta a tu odontólogo".
+- Habla el **Dr. Martín Aguirre en primera persona**, como en una consulta: cercano, sin jerga.
+- CTA típicos: "Guárdalo para cuando lo necesites", "Compártelo con quien lo necesite",
+  "Síguenos para más consejos". Solo de vez en cuando, y sin presión: "Si estás en
+  [ciudad], puedes pedir valoración en Novalis".
 
 ## Checklist antes de renderizar
 

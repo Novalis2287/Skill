@@ -14,9 +14,14 @@
     "bold": null,
     "regular": null
   },
-  "cta": "Pide tu cita de valoración",
+  "cta": "Síguenos para más consejos",
   "contacto": "@novalisclinicadental · Enlace en la bio",
   "aviso_legal": "Contenido informativo. No sustituye la valoración de tu odontólogo. Cada caso es diferente y los resultados pueden variar.",
   "voz": "es-ES-ElviraNeural",
-  "musica": null
+  "musica": null,
+  "presentador": {
+    "nombre": "Dr. Martín Aguirre",
+    "cargo": "Odontólogo · Novalis",
+    "foto": "presentador.jpg"
+  }
 }

@@ -1,18 +1,25 @@
 ---
 name: novalis-videos
-description: Crea vídeos educativos verticales (9:16, Reels/TikTok/Shorts) para los pacientes de la clínica dental Novalis — implantología, ortodoncia invisible y estética dental. Convierte un tema en guion revisado, renderiza el MP4 con subtítulos (y voz opcional), y redacta el texto de la publicación. Úsalo cuando pidan un vídeo, reel, short, contenido educativo o ideas de temas para pacientes de Novalis.
+description: Crea vídeos educativos verticales (9:16, Reels/TikTok/Shorts) de la clínica dental Novalis para el público general — implantología, ortodoncia invisible y estética dental — presentados por el Dr. Martín Aguirre. Convierte un tema en guion revisado, renderiza el MP4 con la miniatura del doctor, subtítulos en bocadillo y su voz, y redacta el texto de la publicación. Úsalo cuando pidan un vídeo, reel, short, contenido educativo o ideas de temas para Novalis.
 ---
 
-# Vídeos educativos para pacientes de Novalis
+# Vídeos educativos de Novalis con el Dr. Martín Aguirre
 
-Produce vídeos verticales de 30–60 s que explican a los pacientes un tema dental de forma
-clara, honesta y conforme a la normativa de publicidad sanitaria.
+Produce vídeos verticales de 30–60 s que explican un tema dental de forma clara, honesta y
+conforme a la normativa de publicidad sanitaria.
+
+- **Público: todo el mundo**, no solo pacientes de Novalis. Los consejos deben servir a
+  cualquiera: "consulta a tu dentista", no "llámanos"; CTA de seguir, guardar o compartir.
+  La marca Novalis va en el logo, la cuenta y el texto del post.
+- **Presentador: Dr. Martín Aguirre.** Su miniatura aparece abajo a la izquierda en todas las
+  escenas (`presentador` en `assets/marca.json`) y los subtítulos salen como un bocadillo suyo,
+  con un halo que late mientras habla. La locución se escribe en primera persona, como si
+  hablara él; la portada suele abrir con "Soy el doctor Martín Aguirre…".
 
 ## Flujo de trabajo
 
 1. **Tema.** Si el usuario no trae uno, propón 5–10 de `references/temas.md`, adaptados a
-   la época o campaña si la mencionan. Confirma el tema, el público (paciente potencial vs.
-   paciente ya en tratamiento) y el objetivo del vídeo.
+   la época o campaña si la mencionan. Confirma el tema y el objetivo del vídeo (público general).
 2. **Guion.** Lee `references/guion.md` y escribe el guion JSON (formato abajo) en
    `videos/<slug>/guion.json`. Toma `ejemplos/cuidados-tras-implante.json` como modelo.
 3. **Revisión de cumplimiento.** Repasa el guion con la lista de `references/normativa.md`.
@@ -22,11 +29,12 @@ clara, honesta y conforme a la normativa de publicidad sanitaria.
 4. **Vista previa.** `python scripts/render.py videos/<slug>/guion.json -o videos/<slug> --preview`
    genera un PNG por escena. Revísalos (texto cortado, solapes) y enséñalos al usuario.
 5. **Render.** `python scripts/render.py videos/<slug>/guion.json -o videos/<slug> [--voz]`
+   - **Voz del Dr. Aguirre (recomendado):** entrega al usuario la locución de cada escena
+     para que la grabe (un archivo por escena, p. ej. `voz1.m4a`… desde el móvil vale) y
+     añade `"audio": "voz1.m4a"` a cada escena; la duración se ajusta a la grabación.
    - `--voz` usa voz neural gratuita (edge-tts, requiere internet). Voces recomendadas:
      `es-ES-ElviraNeural` (femenina, por defecto), `es-ES-AlvaroNeural` (masculina).
      Si no hay conexión, el vídeo sale solo con subtítulos (válido: la mayoría lo ve sin sonido).
-   - Voz propia: añade `"audio": "voz1.mp3"` a cada escena (ruta relativa al guion); la
-     duración de la escena se ajusta a la grabación.
    - `--musica pista.mp3`: solo música con licencia de uso comercial.
 6. **Publicación.** Entrega `<slug>.mp4`, `<slug>_portada.png`, `<slug>.srt` y escribe en
    `videos/<slug>/publicacion.txt` el texto del post (gancho + valor + CTA, ≤ 2 200 car.),
