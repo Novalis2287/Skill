@@ -1,14 +1,14 @@
 {
   "nombre": "Novalis",
   "lema": "Implantología · Ortodoncia invisible · Estética dental",
-  "logo": null,
+  "logo": "logo-blanco.png",
   "colores": {
-    "fondo1": "#0E3B43",
-    "fondo2": "#1B6F78",
-    "acento": "#7FE0D2",
+    "fondo1": "#058BC0",
+    "fondo2": "#04699A",
+    "acento": "#A8E6FF",
     "texto": "#FFFFFF",
     "tarjeta": "#FFFFFF",
-    "tinta": "#0E2A30"
+    "tinta": "#06324A"
   },
   "fuentes": {
     "bold": null,

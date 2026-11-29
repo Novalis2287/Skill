@@ -334,8 +334,8 @@ def header(brand, idx, total):
     logo = brand.get("_logo_img")
     if logo is not None:
         lg = logo.copy()
-        lg.thumbnail((360, 90))
-        lay.alpha_composite(lg, ((W - lg.width) // 2, 40))
+        lg.thumbnail((420, 120))
+        lay.alpha_composite(lg, ((W - lg.width) // 2, 32))
     else:
         f = font("bold", 40, brand)
         name = brand["nombre"].upper()
@@ -374,7 +374,7 @@ def build_scene(sc, brand, idx, total):
             layers.append(Layer(s, 90, 885 + t.height + 20, 0.45))
 
     elif tipo in ("punto", "paso"):
-        tt = text_block(sc["titulo"], "bold", 80, CW - 100, ink, brand, 3, align="left", highlight=acc)
+        tt = text_block(sc["titulo"], "bold", 80, CW - 100, ink, brand, 3, align="left", highlight=colors["fondo1"])
         bd = None
         if sc.get("texto"):
             bd = text_block(sc["texto"], "regular", 52, CW - 100, mix(ink, card, 0.25), brand, 6, align="left")
@@ -412,7 +412,7 @@ def build_scene(sc, brand, idx, total):
         for k, (lab, val, col) in enumerate([("MITO", sc["mito"], (226, 92, 92)),
                                               ("REALIDAD", sc["realidad"], acc)]):
             body = text_block(val, "bold" if k else "regular", 56, CW - 100, ink, brand, 4,
-                              align="left", highlight=acc if k else None)
+                              align="left", highlight=colors["fondo1"] if k else None)
             h = body.height + 150
             c = rounded((CW, h), 40, card + (255,))
             cd = ImageDraw.Draw(c)
