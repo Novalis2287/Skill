@@ -7,12 +7,12 @@
 - Notas de voz del móvil, habitación pequeña y sin eco, móvil a 15–20 cm, un poco de lado.
 - **Un audio por bloque**, con el nombre indicado (`voz1`, `voz2`…). Vale .m4a, .mp3, .wav…
 - Medio segundo de silencio al principio y al final. Tono de consulta, tranquilo y sonriendo.
-- En `voz1`, haz una pequeña pausa después de la pregunta inicial.
+- En `voz1`, empieza directamente con la pregunta, con energía, y haz una pequeña pausa después de «¿Cuál elegir?».
 
 ---
 
 ### voz1 — Gancho y presentación
-> ¿Qué limpia mejor tus dientes, un cepillo eléctrico o uno manual? Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a explicar las principales diferencias entre ambos. Quédate hasta el final porque te voy a contar cuál recomiendo a mis pacientes.
+> ¿Cepillo manual o eléctrico? ¿Cuál elegir? Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a explicar las principales diferencias entre ambos. Quédate hasta el final porque te voy a contar cuál recomiendo a mis pacientes.
 
 ### voz2 — Eliminación de placa
 > Uno. Eliminación de placa bacteriana. Los estudios científicos demuestran que los cepillos eléctricos, especialmente los oscilantes-rotatorios, pueden eliminar más placa bacteriana y reducir la inflamación de las encías.

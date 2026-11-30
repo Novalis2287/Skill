@@ -88,6 +88,9 @@ FONT_CANDIDATES = {
     ],
 }
 FONT_CANDIDATES["redonda"] = [str(SKILL_DIR / "assets/fuentes/MPLUSRounded1c-ExtraBold.woff")] + FONT_CANDIDATES["bold"]
+FONT_CANDIDATES["titular"] = [str(SKILL_DIR / "assets/fuentes/Anton-Regular.woff")] + FONT_CANDIDATES["bold"]
+FONT_CANDIDATES["titular_sec"] = [str(SKILL_DIR / "assets/fuentes/Poppins-SemiBoldItalic.woff")] + FONT_CANDIDATES["regular"]
+FONT_CANDIDATES["titular_con"] = [str(SKILL_DIR / "assets/fuentes/Poppins-ExtraBoldItalic.woff")] + FONT_CANDIDATES["bold"]
 FONT_CANDIDATES["redonda_media"] = [str(SKILL_DIR / "assets/fuentes/MPLUSRounded1c-Medium.woff")] + FONT_CANDIDATES["regular"]
 _font_cache = {}
 
@@ -380,6 +383,34 @@ def neu(w, h, base, brand, text=None, fnt=None, color=(255, 255, 255), radius=No
     if content is not None:
         img.alpha_composite(content, (pad + (w - content.width) // 2, pad + (h - content.height) // 2))
     return img, pad
+
+
+def title3d(t, top, bottom, ext, depth=9, shadow_a=150):
+    """Titular con impacto: relleno degradado, relieve 3D (extrusión) y sombra suave.
+    t = capa RGBA con el texto (se usa su alfa como forma)."""
+    pad = 40
+    m = t.getchannel("A")
+    W2, H2 = t.width + pad * 2, t.height + pad * 2
+    out = Image.new("RGBA", (W2, H2), (0, 0, 0, 0))
+    sm = Image.new("L", (W2, H2), 0)
+    sm.paste(m, (pad + depth + 4, pad + depth + 10))
+    sh = Image.new("RGBA", (W2, H2), (0, 12, 35, 0))
+    sh.putalpha(sm.filter(ImageFilter.GaussianBlur(12)).point(lambda v: v * shadow_a // 255))
+    out.alpha_composite(sh)
+    for d in range(depth, 0, -1):  # extrusión
+        l = Image.new("RGBA", t.size, mix(ext, (0, 0, 0), 0.25 * d / depth) + (255,))
+        l.putalpha(m)
+        out.alpha_composite(l, (pad + d, pad + d))
+    g = Image.linear_gradient("L").resize(t.size)
+    face = Image.composite(Image.new("RGBA", t.size, bottom + (255,)), Image.new("RGBA", t.size, top + (255,)), g)
+    face.putalpha(m)
+    out.alpha_composite(face, (pad, pad))
+    # brillo fino en el borde superior
+    rim = ImageChops.subtract(m, ImageChops.offset(m, 0, 3)).point(lambda v: v * 120 // 255)
+    hl = Image.new("RGBA", t.size, (255, 255, 255, 0))
+    hl.putalpha(rim)
+    out.alpha_composite(hl, (pad, pad))
+    return out, pad
 
 
 def neu_text(t, base, face=None, depth=1.0):
@@ -703,7 +734,7 @@ def build_scene(sc, brand, idx, total):
                 continue
             if tam == "s" and len(pt["texto"].strip()) <= 3:
                 # conector corto ("o", "y", "vs"): letra sola, sin fondo, centrada entre las palabras
-                f = font("redonda", 78, brand)
+                f = font("titular_con", 84, brand)
                 tx = pt["texto"].strip()
                 bbw = f.getbbox(tx)
                 t = Image.new("RGBA", (bbw[2] - bbw[0] + 4, bbw[3] - bbw[1] + 4), (0, 0, 0, 0))
@@ -713,14 +744,15 @@ def build_scene(sc, brand, idx, total):
             bold = tam != "s"
             col = brand["_acc"] if pt.get("resaltado") else ((255, 255, 255) if bold else pal[0])
             texto = pt["texto"].upper() if pt.get("mayus", bold) else pt["texto"]
-            kind = "redonda" if bold else "redonda_media"
-            size = caps.get(tam, 130)
+            kind = "titular" if bold else "titular_sec"
+            caps = {"s": 62, "m": 120, "l": 230, "xl": 420}
+            size = caps.get(tam, 120)
             while size > 30 and font(kind, size, brand).getlength(texto) > DOC_COL_W - 10:
                 size -= 4  # cada línea llena el ancho de la columna
             t = text_block(texto, kind, size, DOC_COL_W, col, brand, 1, align="left", line_gap=1.0)
             bb = t.getbbox() or (0, 0, t.width, t.height)
             t = t.crop((0, bb[1], t.width, bb[3]))  # sin aire vertical: bloque compacto
-            blocks.append((t, bold, 0))
+            blocks.append((t, bold, 1 if pt.get("resaltado") else 0))
         total_h = sum((116 if b == "badge" else t.height) for t, b, _ in blocks)
         gap = max(22, min(44, (DOC_H - total_h) / max(1, len(blocks) - 1)))
         y = DOC_Y + max(0, (DOC_H - total_h - gap * (len(blocks) - 1)) / 2)
@@ -739,12 +771,18 @@ def build_scene(sc, brand, idx, total):
             if bold == "conector":
                 nb = [w_ for w_ in (widths[i - 1] if i else 0, widths[i + 1] if i + 1 < len(blocks) else 0) if w_]
                 cxb = DOC_COL_X + (sum(nb) / len(nb) if nb else DOC_COL_W) / 2
-                nt, npad = neu_text(t, BRAND_FONDO, depth=0.7)
+                nt, npad = title3d(t, (255, 255, 255), (205, 235, 255), darken(BRAND_FONDO, 0.55), depth=5)
                 layers.append(Layer(nt, cxb - t.width / 2 - npad, y - npad, 0.35 + i * 0.22, dur=0.5, dy=0,
                                     depth=depth, pop=True))
                 y += t.height + gap
                 continue
-            nt, npad = neu_text(t, BRAND_FONDO, depth=1.0 if bold else 0.5)  # fondo liso de la apertura
+            ext = darken(BRAND_FONDO, 0.55)
+            if not bold:  # líneas secundarias: cursiva limpia con sombra suave
+                nt, npad = title3d(t, pal[0], pal[1], ext, depth=2, shadow_a=110)
+            elif bp:  # palabra destacada: degradado del acento
+                nt, npad = title3d(t, lighten(brand["_acc"], 0.35), darken(brand["_acc"], 0.08), ext, depth=10)
+            else:
+                nt, npad = title3d(t, (255, 255, 255), (198, 232, 255), ext, depth=10)
             layers.append(Layer(nt, DOC_COL_X - npad, y - npad, 0.35 + i * 0.22, dur=0.55, dy=24, depth=depth,
                                 reveal=hex2rgb(brand.get("acentos", DEFAULT_ACENTOS)[i % 2])))
             y += t.height + gap
