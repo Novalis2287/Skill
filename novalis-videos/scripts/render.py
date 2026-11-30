@@ -654,7 +654,7 @@ def build_scene(sc, brand, idx, total):
             t = t.crop((0, bb[1], t.width, bb[3]))  # sin aire vertical: bloque compacto
             blocks.append((t, bold))
         total_h = sum(t.height for t, _ in blocks)
-        gap = max(10, min(40, (DOC_H - total_h) / max(1, len(blocks) - 1)))
+        gap = max(22, min(44, (DOC_H - total_h) / max(1, len(blocks) - 1)))
         y = DOC_Y + max(0, (DOC_H - total_h - gap * (len(blocks) - 1)) / 2)
         for i, (t, bold) in enumerate(blocks):
             nt, npad = neu_text(t, c["fondo1"], depth=1.0 if bold else 0.5)  # fondo liso de la apertura
