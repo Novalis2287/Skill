@@ -631,7 +631,7 @@ def build_scene(sc, brand, idx, total):
         gap = max(10, min(40, (DOC_H - total_h) / max(1, len(blocks) - 1)))
         y = DOC_Y + max(0, (DOC_H - total_h - gap * (len(blocks) - 1)) / 2)
         for i, (t, bold) in enumerate(blocks):
-            nt, npad = neu_text(t, bg_color_at(brand, y + t.height / 2), depth=1.0 if bold else 0.5)
+            nt, npad = neu_text(t, c["fondo1"], depth=1.0 if bold else 0.5)  # fondo liso de la apertura
             depth = [1.8, 1.0, 2.4, 1.4, 2.0][i % 5]
             layers.append(Layer(nt, DOC_COL_X - npad, y - npad, 0.25 + i * 0.18, dur=0.9, dy=140, depth=depth))
             y += t.height + gap
@@ -1078,8 +1078,7 @@ def main():
         dsz = R * 2 + 200
         disc = Image.new("RGBA", (dsz, dsz), (0, 0, 0, 0))
         gm_ = Image.radial_gradient("L").resize((R * 2, R * 2))
-        body = Image.composite(Image.new("RGBA", (R * 2, R * 2), pal_[3] + (255,)),
-                               Image.new("RGBA", (R * 2, R * 2), pal_[1] + (255,)), gm_)
+        body = Image.new("RGBA", (R * 2, R * 2), pal_[2] + (255,))  # disco liso, sin degradado
         dm = Image.new("L", (R * 2, R * 2), 0)
         ImageDraw.Draw(dm).ellipse([0, 0, R * 2 - 1, R * 2 - 1], fill=235)
         disc.paste(body, (100, 100), dm)
@@ -1164,9 +1163,12 @@ def main():
         if tl.get("intro"):
             return intro_frame(lt)
         gt = tl["start"] + lt  # tiempo global: el decorado se mueve de forma continua
-        fr = base_bg.copy()
-        fr.alpha_composite(deco_far.crop((0, min(699, int(gt * 3)), W, min(699, int(gt * 3)) + H)))
-        fr.alpha_composite(deco_near.crop((0, min(699, int(gt * 10)), W, min(699, int(gt * 10)) + H)))
+        if tl.get("big"):  # apertura: azul liso, sin degradados ni manchas
+            fr = Image.new("RGBA", (W, H), brand["_c"]["fondo1"] + (255,))
+        else:
+            fr = base_bg.copy()
+            fr.alpha_composite(deco_far.crop((0, min(699, int(gt * 3)), W, min(699, int(gt * 3)) + H)))
+            fr.alpha_composite(deco_near.crop((0, min(699, int(gt * 10)), W, min(699, int(gt * 10)) + H)))
         fr.alpha_composite(tl["hdr"], (0, 150))
         # logo neumórfico que avanza por la barra de progreso (izquierda -> derecha)
         frac = max(0.0, min(1.0, gt / total))
@@ -1222,15 +1224,6 @@ def main():
                     tag, tp = av["tag"].copy(), av["tag_pad"]
                     tag.putalpha(tag.getchannel("A").point(lambda v: int(v * k)))
                     fr.alpha_composite(tag, (AV_X + AV // 2 - tag.width // 2, cy + AV // 2 - 24 - tp + fy // 2))
-                # efectos documentales: viñeta + grano (se desvanecen al terminar la apertura)
-                fx_ = 1 - k
-                vig = doc["vig"]
-                if fx_ < 1:
-                    vig = vig.copy()
-                    vig.putalpha(vig.getchannel("A").point(lambda v: int(v * fx_)))
-                fr.alpha_composite(vig)
-                if fx_ > 0.5:
-                    fr.alpha_composite(doc["grains"][int(gt * FPS) % len(doc["grains"])])
             else:
                 ax, ay = AV_X - av["off"], cy - AV // 2 - av["off"] + fy
                 if speaking:  # halo que late mientras habla

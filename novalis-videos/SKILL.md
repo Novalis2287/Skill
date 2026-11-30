@@ -100,7 +100,8 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   fondo por abajo y por la derecha. Títulos grandes apilados de arriba abajo en el lateral
   derecho (cada línea de `titulo_partes` se ajusta al ancho de la columna: usa palabras cortas,
   p. ej. "5" / "cuidados" / "clave tras tu" / "implante"). Subtítulos en bocadillo junto al
-  doctor, rótulo con nombre y cargo abajo a la izquierda, viñeta y grano de película. Todo
+  doctor y rótulo con nombre y cargo abajo a la izquierda. Fondo azul liso (sin degradado,
+  manchas, viñeta ni grano) y disco liso. Todo
   entra con parallax, sin giros. Al acabar la presentación la silueta baja y se desvanece y
   aparece la miniatura circular fija.
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
