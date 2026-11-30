@@ -5,12 +5,24 @@
   "escenas": [
     {
       "tipo": "portada",
-      "etiqueta": "Implantología",
-      "icono": "implante",
       "titulo": "5 cuidados tras tu *implante*",
-      "subtitulo": "Lo que debes hacer en las primeras 72 horas",
       "locucion": "Soy el doctor Martín Aguirre. Si te acaban de poner un implante, estos cinco cuidados te ayudan a cicatrizar mejor.",
-      "audio": "voz1.m4a"
+      "audio": "voz1.m4a",
+      "titulo_partes": [
+        {
+          "texto": "5 cuidados",
+          "tam": "l"
+        },
+        {
+          "texto": "clave tras tu",
+          "tam": "s"
+        },
+        {
+          "texto": "implante",
+          "tam": "xl",
+          "resaltado": true
+        }
+      ]
     },
     {
       "tipo": "punto",

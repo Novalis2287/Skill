@@ -65,13 +65,19 @@ resaltarlas con el color de acento en títulos.
 
 | tipo | campos | uso |
 |---|---|---|
-| `portada` | `titulo`, `subtitulo`, `etiqueta`, `icono` | gancho, siempre la primera |
+| `portada` | `titulo`, `titulo_partes` | gancho, siempre la primera |
 | `punto` | `numero`, `titulo`, `texto`, `icono` | un consejo o idea |
 | `lista` | `titulo`, `items` (≤ 5), `icono_items` | pasos o señales; aparecen en secuencia |
 | `mito` | `mito`, `realidad` | desmentir una creencia |
 | `dato` | `cifra`, `texto`, `fuente` | una cifra con fuente verificable |
 | `cierre` | `titulo`, `cta`, `contacto`, `icono` | llamada a la acción + aviso legal, siempre la última |
 | `bento` | `titulo`, `celdas` (≤ 6), `alto_fila`, `ritmo` | rejilla libre de tarjetas de distinto tamaño |
+
+`titulo_partes` compone el título de portada con tamaños mezclados para que destaque:
+`[{"texto": "5 cuidados", "tam": "l"}, {"texto": "clave tras tu", "tam": "s"},
+{"texto": "implante", "tam": "xl", "resaltado": true}]` (`tam`: s, m, l, xl; las partes
+grandes van en mayúsculas; `resaltado` usa el celeste). Sin etiquetas ni subtítulos: la
+portada solo lleva el título y al doctor presentándose en grande.
 
 Celdas de `bento`: `{"titulo", "texto", "cifra", "icono", "ancho": 1|2, "alto": 1|2, "tono": 0–4}`.
 `tono` elige el azul de la paleta (0 = celeste muy claro … 4 = azul marino); sin `tono` se
@@ -86,9 +92,12 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   con tinte translúcido, reflejo y borde de luz.
 - **Neumorfismo**: botones, etiquetas, números e iconos con sombra clara arriba-izquierda y
   oscura abajo-derecha.
-- **Giro y parallax**: al empezar, el logo y el icono de portada giran; la miniatura del
-  doctor gira del logo a su cara y luego flota. El decorado tiene dos planos que se desplazan
-  a distinta velocidad y cada capa entra y deriva según su profundidad.
+- **Parallax sin giros**: al empezar, cada línea del título entra desde una profundidad
+  distinta y el doctor sube desde abajo en grande; al acabar su presentación (portada) la
+  miniatura se reduce a su tamaño fijo abajo a la izquierda. Las capas derivan suavemente
+  según su profundidad y el fondo (degradado limpio, sin círculos) se desplaza despacio.
+- **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
+  izquierda a derecha a lo largo del vídeo.
 
 Iconos: `diente`, `implante`, `alineador`, `sonrisa`, `cepillo`, `check`, `alerta`, `reloj`,
 `calendario`, `estrella`, `pregunta`, `comida`, `escudo`.

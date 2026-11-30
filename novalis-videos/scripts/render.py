@@ -33,6 +33,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 W, H = 1080, 1920
 AV = 370          # diámetro de la miniatura del presentador
 AV_X = 50         # margen izquierdo de la miniatura
+AV_BIG = 520      # miniatura grande durante la presentación (portada)
+BIG_CY = 1110     # centro vertical de la miniatura grande
 FPS = 30
 SKILL_DIR = Path(__file__).resolve().parent.parent
 
@@ -457,20 +459,7 @@ def make_deco(brand):
                             ((-200, 1500), 820, pal[0], 45), ((W - 300, 2100), 600, pal[1], 60)]:
         d.ellipse([x, y, x + r, y + r], fill=c + (a,))
     far = far.filter(ImageFilter.GaussianBlur(80))
-    near = Image.new("RGBA", (W, HH), (0, 0, 0, 0))
-    d = ImageDraw.Draw(near)
-    shapes = [("disc", W - 330, 420, 260, pal[2], 95), ("ring", 40, 760, 300, (255, 255, 255), 38),
-              ("disc", 120, 1180, 150, pal[1], 70), ("ring", W - 420, 1300, 420, pal[0], 34),
-              ("disc", W - 220, 1900, 200, pal[2], 85), ("disc", 60, 330, 90, pal[0], 60),
-              ("ring", 300, 2150, 260, (255, 255, 255), 34)]
-    for kind, x, y, r, c, a in shapes:
-        if kind == "disc":
-            d.ellipse([x, y, x + r, y + r], fill=c + (a,))
-        else:
-            d.ellipse([x, y, x + r, y + r], outline=c + (a,), width=10)
-    for i in range(26):  # puntitos
-        x, y = (i * 397) % W, (i * 613) % HH
-        d.ellipse([x, y, x + 10, y + 10], fill=(255, 255, 255, 45))
+    near = Image.new("RGBA", (W, HH), (0, 0, 0, 0))  # sin formas: fondo limpio
     return far, near
 
 
@@ -580,31 +569,19 @@ def build_scene(sc, brand, idx, total):
     X0, CW = 90, W - 180  # zona útil (márgenes seguros de Reels/TikTok)
 
     if tipo == "portada":
-        # icono en disco neumórfico que entra girando
-        hs = 270
-        ic = icon(sc.get("icono", "diente"), 170, (255, 255, 255, 255), pal[1] + (255,))
-        base = bg_color_at(brand, 400)
-        disc, dp = neu(hs, hs, base, brand, content=ic)
-        back_logo = header_logo(brand).copy()
-        back_logo.thumbnail((hs - 60, hs - 60))
-        back, _ = neu(hs, hs, pal[3], brand, content=back_logo)
-        layers.append(Layer(disc, (W - hs) / 2 - dp, 340 - dp, 0.15, spin=3, back=back, dy=0, depth=1.6))
-        y = 340 + hs + 36
-        if sc.get("etiqueta"):
-            f = font("bold", 32, brand)
-            lab = sc["etiqueta"].upper()
-            lw = int(f.getlength(lab)) + 80
-            pill, pp = neu(lw, 68, bg_color_at(brand, y), brand, lab, f, color=pal[0])
-            layers.append(Layer(pill, (W - lw) / 2 - pp, y - pp, 0.35, depth=0.6))
-            y += 100
-        t = text_block(sc["titulo"], "bold", 88, CW, txt, brand, max_lines=3, highlight=pal[1])
-        layers.append(Layer(t, X0, y, 0.45, depth=1.2))
-        y += t.height + 24
-        if sc.get("subtitulo"):
-            s = text_block(sc["subtitulo"], "regular", 44, CW - 80, txt, brand, 2)
-            img, gm, pad = glass_card(CW, s.height + 50, 3, brand, radius=36)
-            img.alpha_composite(s, (pad + 40, pad + 25))
-            layers.append(glass_layer(img, gm, pad, X0, y, 0.6, depth=0.8))
+        # título "editorial": líneas de distinto tamaño que entran con parallax
+        partes = sc.get("titulo_partes") or [{"texto": sc["titulo"].replace("*", ""), "tam": "l"}]
+        sizes = {"s": 58, "m": 104, "l": 132, "xl": 176}
+        y = 330
+        for i, pt in enumerate(partes):
+            size = sizes.get(pt.get("tam", "m"), 104)
+            bold = pt.get("tam", "m") != "s"
+            col = pal[1] if pt.get("resaltado") else ((255, 255, 255) if bold else pal[0])
+            texto = pt["texto"].upper() if pt.get("mayus", bold) else pt["texto"]
+            t = text_block(texto, "bold" if bold else "regular", size, CW, col, brand, 2, line_gap=1.02)
+            depth = [1.8, 1.0, 2.4, 1.4, 2.0][i % 5]
+            layers.append(Layer(t, X0, y, 0.12 + i * 0.16, dur=0.8, dy=120, depth=depth))
+            y += t.height + (6 if bold else 0)
 
     elif tipo in ("punto", "paso"):
         # bento: [número][icono] arriba, tarjeta grande con el contenido debajo
@@ -626,7 +603,7 @@ def build_scene(sc, brand, idx, total):
         ic = icon(sc.get("icono", "diente"), 120, (255, 255, 255, 255), pal[0] + (255,))
         b, bp = neu(170, 170, pal[2], brand, radius=56, content=ic)
         img.alpha_composite(b, (pad + (w - 170) // 2 - bp, pad + (h - 170) // 2 - bp))
-        layers.append(glass_layer(img, gm, pad, x, y, 0.15, depth=1.3, spin=2))
+        layers.append(glass_layer(img, gm, pad, x, y, 0.15, depth=1.3))
         # tarjeta principal (alto según contenido)
         x, y, w, _ = rects[2]
         inner = w - 76
@@ -699,7 +676,7 @@ def build_scene(sc, brand, idx, total):
     elif tipo == "cierre":
         ic = icon(sc.get("icono", "sonrisa"), 120, (255, 255, 255, 255), pal[1] + (255,))
         disc, dp = neu(190, 190, bg_color_at(brand, 400), brand, content=ic)
-        layers.append(Layer(disc, (W - 190) / 2 - dp, 340 - dp, 0.0, spin=2, dy=0, depth=1.5))
+        layers.append(Layer(disc, (W - 190) / 2 - dp, 340 - dp, 0.0, dy=60, depth=1.5))
         t = text_block(sc.get("titulo", "¿Tienes dudas?"), "bold", 84, CW, txt, brand, 3, highlight=pal[1])
         layers.append(Layer(t, X0, 560, 0.15, depth=1.1))
         y = 590 + t.height
@@ -724,13 +701,14 @@ def build_scene(sc, brand, idx, total):
     return layers
 
 
-def caption_layers(chunks, brand):
+def caption_layers(chunks, brand, bubble=None):
     """Pre-renderiza cada fragmento de subtítulo como una 'píldora'."""
     colors = {k: hex2rgb(v) for k, v in brand["colores"].items()}
     out = []
-    bubble = brand.get("_avatar") is not None
+    if bubble is None:
+        bubble = brand.get("_avatar") is not None
     f = font("bold", 46 if bubble else 58, brand)
-    max_w = (W - CAP_X_AV - 40 - 60) if bubble else (W - 260)
+    max_w = (W - CAP_X_AV - 70 - 100) if bubble else (W - 260)
     tail = 22 if bubble else 0
     for text, t0, t1 in chunks:
         lines = wrap(text, f, max_w)
@@ -867,7 +845,7 @@ def audio_duration(path):
 
 # ---------------------------------------------------------------- principal
 
-def make_avatar(foto, brand):
+def make_avatar(foto, brand, AV=AV):
     """Miniatura circular del presentador: versión en reposo y halo 'hablando'."""
     colors = {k: hex2rgb(v) for k, v in brand["colores"].items()}
     acc, txt = colors["acento"], colors["texto"]
@@ -886,21 +864,14 @@ def make_avatar(foto, brand):
     o = spad + pad - 12
     ImageDraw.Draw(glow).ellipse([o, o, o + AV + 23, o + AV + 23], outline=acc + (255,), width=8)
     glow = glow.filter(ImageFilter.GaussianBlur(3))
-    # cara trasera para el giro de entrada: logo sobre azul
     pal = paleta(brand)
-    back = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    o = spad + pad
-    ImageDraw.Draw(back).ellipse([o, o, o + AV - 1, o + AV - 1], fill=pal[3] + (255,), outline=txt + (255,), width=8)
-    lg = header_logo(brand).copy()
-    lg.thumbnail((int(AV * 0.62), int(AV * 0.62)))
-    back.alpha_composite(lg, (o + (AV - lg.width) // 2, o + (AV - lg.height) // 2))
     # etiqueta neumórfica con el nombre
     p = brand["presentador"]
     f = font("bold", 32, brand)
     nombre = p.get("nombre", "")
     tw = int(f.getlength(nombre)) + 48
     tag, tp = neu(tw, 56, pal[3], brand, nombre, f)
-    return dict(base=base, back=back, glow=glow, off=spad + pad, tag=tag, tag_pad=tp)
+    return dict(base=base, glow=glow, off=spad + pad, tag=tag, tag_pad=tp)
 
 
 def load_brand(path):
@@ -916,6 +887,7 @@ def load_brand(path):
     pres = brand.get("presentador") or {}
     if pres.get("foto") and (Path(path).parent / pres["foto"]).exists():
         brand["_avatar"] = make_avatar(Path(path).parent / pres["foto"], brand)
+        brand["_avatar_big"] = make_avatar(Path(path).parent / pres["foto"], brand, AV=AV_BIG)
     return brand
 
 
@@ -999,12 +971,17 @@ def main():
     # 2) escenas -> capas
     base_bg = make_background(brand)
     deco_far, deco_near = make_deco(brand)
-    logo_img = header_logo(brand)
+    lg0 = header_logo(brand).copy()
+    lg0.thumbnail((260, 72))
+    logo_pill, logo_pad = neu(lg0.width + 56, lg0.height + 34, bg_color_at(brand, 200), brand, content=lg0)
     scenes_tl = [tl for tl in timeline if not tl.get("intro")]
     for i, tl in enumerate(scenes_tl):
         tl["hdr"] = header(brand, i, len(scenes_tl))
         tl["layers"] = build_scene(tl["sc"], brand, i, len(scenes_tl))
-        tl["caps"] = caption_layers([(c, a - tl["start"], b - tl["start"]) for c, a, b in tl["chunks"]], brand)
+        big = i == 0 and brand.get("_avatar") is not None and tl["sc"].get("tipo") == "portada"
+        tl["big"] = big
+        tl["caps"] = caption_layers([(c, a - tl["start"], b - tl["start"]) for c, a, b in tl["chunks"]], brand,
+                                    bubble=False if big else None)
 
     if intro_img is not None:
         lw = 1000
@@ -1053,11 +1030,11 @@ def main():
         fr.alpha_composite(deco_far.crop((0, min(699, int(gt * 3)), W, min(699, int(gt * 3)) + H)))
         fr.alpha_composite(deco_near.crop((0, min(699, int(gt * 10)), W, min(699, int(gt * 10)) + H)))
         fr.alpha_composite(tl["hdr"], (0, 150))
-        # logo: gira al empezar el vídeo
-        p = ease_out((gt - 0.05) / 1.3)
-        lg = logo_img if p >= 1 else spin_img(logo_img, logo_img, (1 - p) * 2 * math.pi)  # sin espejo
-        if p > 0:
-            fr.alpha_composite(lg, ((W - lg.width) // 2, 182))
+        # logo neumórfico que avanza por la barra de progreso (izquierda -> derecha)
+        frac = max(0.0, min(1.0, gt / total))
+        lw = logo_pill.width - 2 * logo_pad
+        cx = 90 + lw / 2 + frac * (W - 180 - lw)
+        fr.alpha_composite(logo_pill, (int(cx - logo_pill.width / 2), 178 - logo_pad))
         for L in tl["layers"]:
             im, x, y, gm = L.frame_img(lt)
             if im is None:
@@ -1080,18 +1057,40 @@ def main():
                 if a <= lt < b:
                     speaking = (pill, a)
         if av:
-            # entrada con giro (logo -> doctor) y flotación suave (parallax)
-            p = ease_out((gt - 0.25) / 1.6)
-            if p > 0:
-                fy = int(7 * math.sin(gt * 1.7))
+            fy = int(7 * math.sin(gt * 1.7))  # flotación suave
+            k = 1.0  # 0 = grande (presentación), 1 = tamaño fijo
+            if tl.get("big"):
+                k = ease_out((lt - (tl["dur"] - 0.75)) / 0.75)
+            if k < 1:
+                bigav = brand["_avatar_big"]
+                ent = ease_out((gt - 0.2) / 0.9)  # entrada con parallax (sube desde abajo)
+                if ent > 0:
+                    size = AV_BIG + (AV - AV_BIG) * k
+                    ccx = W / 2 + (AV_X + AV / 2 - W / 2) * k
+                    ccy = BIG_CY + (cy - BIG_CY) * k + 160 * (1 - ent) + fy
+                    sc_ = size / AV_BIG
+                    src = bigav["base"]
+                    if speaking and k == 0:
+                        g = bigav["glow"].copy()
+                        kk = 0.55 + 0.45 * math.sin(lt * 7.5)
+                        g.putalpha(g.getchannel("A").point(lambda v: int(v * kk)))
+                        src = g.copy()
+                        src.alpha_composite(bigav["base"])
+                    img = src.resize((max(1, int(src.width * sc_)), max(1, int(src.height * sc_))), Image.BILINEAR)
+                    if ent < 1:
+                        img.putalpha(img.getchannel("A").point(lambda v: int(v * ent)))
+                    fr.alpha_composite(img, (int(ccx - img.width / 2), int(ccy - img.height / 2)))
+                    tag, tp = bigav["tag"], bigav["tag_pad"]
+                    if ent >= 1:
+                        fr.alpha_composite(tag, (int(ccx - tag.width / 2), int(ccy + size / 2 - 24 - tp)))
+            else:
                 ax, ay = AV_X - av["off"], cy - AV // 2 - av["off"] + fy
-                if speaking and p >= 1:  # halo que late mientras habla
-                    k = 0.55 + 0.45 * math.sin(lt * 7.5)
+                if speaking:  # halo que late mientras habla
+                    kk = 0.55 + 0.45 * math.sin(lt * 7.5)
                     g = av["glow"].copy()
-                    g.putalpha(g.getchannel("A").point(lambda v: int(v * k)))
+                    g.putalpha(g.getchannel("A").point(lambda v: int(v * kk)))
                     fr.alpha_composite(g, (ax, ay))
-                img = av["base"] if p >= 1 else spin_img(av["base"], av["back"], (1 - p) * 3 * math.pi)
-                fr.alpha_composite(img, (ax, ay))
+                fr.alpha_composite(av["base"], (ax, ay))
                 tag, tp = av["tag"], av["tag_pad"]
                 fr.alpha_composite(tag, (AV_X + AV // 2 - tag.width // 2, cy + AV // 2 - 24 - tp + fy // 2))
         if speaking:
@@ -1100,17 +1099,19 @@ def main():
             p = pill if k >= 1 else pill.copy()
             if k < 1:
                 p.putalpha(p.getchannel("A").point(lambda v: int(v * k)))
-            x = CAP_X_AV if av else (W - pill.width) // 2
-            fr.alpha_composite(p, (x, cy - pill.height // 2 + int(12 * (1 - k))))
+            if tl.get("big"):  # bajo la miniatura grande, centrado
+                fr.alpha_composite(p, ((W - pill.width) // 2, BIG_CY + AV_BIG // 2 + 110 - pill.height // 2 + int(12 * (1 - k))))
+            else:
+                x = CAP_X_AV if av else (W - pill.width) // 2
+                fr.alpha_composite(p, (x, cy - pill.height // 2 + int(12 * (1 - k))))
         return fr
 
     if args.preview:
         for i, tl in enumerate(scenes_tl):
-            fr = render_frame(tl, tl["dur"] - 0.3, with_caps=False)
+            lt = min(3.0, tl["dur"] - 1.0) if tl.get("big") else tl["dur"] - 0.3
             if tl["caps"]:  # mostrar el último subtítulo sobre la escena completa
-                last = tl["caps"][-1]
-                tl["caps"] = [(last[0], 0, 1e9)]
-                fr = render_frame(tl, tl["dur"] - 0.3)
+                tl["caps"] = [(tl["caps"][-1][0], 0, 1e9)]
+            fr = render_frame(tl, lt)
             fr.convert("RGB").save(out / f"{slug}_escena{i + 1:02}.png")
         print(f"Previsualizaciones en {out}/")
         return
