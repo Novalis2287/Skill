@@ -130,6 +130,12 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   medalla Nº1, destellos y confeti) y `emoji` (p. ej. 👍 en pegatina con destellos). El visual
   ocupa el espacio libre entre el contenido y la miniatura del doctor. `"fondo": ["#hex", "#hex"]`
   cambia el degradado de una escena.
+- **Titular editorial de apertura** (`"titulo_lineas"` en la portada, sustituye a
+  `titulo_partes`): líneas a todo el ancho, muy juntas, arriba, alternando
+  `"estilo": "condensada"` (Anton, blanco), `"ancha"` (Archivo Black, color de acento con
+  `"resaltado": true`) y `"etiqueta"` (Space Mono sobre barra de color). Cada línea entra
+  desenfocada y se enfoca justo cuando el doctor dice su `"palabra"`. Con este estilo, las
+  pegatinas de producto van a la derecha del doctor (p. ej. `cx` 740 y 930, `cy` 900).
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
   izquierda a derecha a lo largo del vídeo.
 

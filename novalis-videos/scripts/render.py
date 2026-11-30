@@ -88,6 +88,9 @@ FONT_CANDIDATES = {
     ],
 }
 FONT_CANDIDATES["redonda"] = [str(SKILL_DIR / "assets/fuentes/MPLUSRounded1c-ExtraBold.woff")] + FONT_CANDIDATES["bold"]
+FONT_CANDIDATES["ancha"] = [str(SKILL_DIR / "assets/fuentes/ArchivoBlack-Regular.woff")] + FONT_CANDIDATES["bold"]
+FONT_CANDIDATES["mono"] = [str(SKILL_DIR / "assets/fuentes/SpaceMono-Bold.woff"),
+                           "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"] + FONT_CANDIDATES["bold"]
 FONT_CANDIDATES["titular"] = [str(SKILL_DIR / "assets/fuentes/Anton-Regular.woff")] + FONT_CANDIDATES["bold"]
 FONT_CANDIDATES["titular_sec"] = [str(SKILL_DIR / "assets/fuentes/Poppins-SemiBoldItalic.woff")] + FONT_CANDIDATES["regular"]
 FONT_CANDIDATES["titular_con"] = [str(SKILL_DIR / "assets/fuentes/Poppins-ExtraBoldItalic.woff")] + FONT_CANDIDATES["bold"]
@@ -516,11 +519,13 @@ class Layer:
     glass = máscara para desenfocar el fondo detrás (glassmorphism)."""
 
     def __init__(self, img, x, y, delay=0.0, dur=0.6, dy=50, scale_in=False,
-                 depth=1.0, spin=0, back=None, glass=None, pop=False, reveal=None):
+                 depth=1.0, spin=0, back=None, glass=None, pop=False, reveal=None, blur_in=False, sync=None):
         self.img, self.x, self.y = img, int(x), int(y)
         self.delay, self.dur, self.dy, self.scale_in = delay, dur, dy, scale_in
         self.depth, self.spin, self.back, self.glass, self.pop = depth, spin, back, glass, pop
         self.reveal = reveal  # color de la barra que "dibuja" la línea de izquierda a derecha
+        self.blur_in = blur_in  # entra desenfocada y se enfoca
+        self.sync = sync  # palabra de la locución que marca su aparición
         self._bbox = img.getbbox() or (0, 0, img.width, img.height)
         self._cache = {}
 
@@ -532,7 +537,16 @@ class Layer:
         q = round(p * 30) / 30
         if q not in self._cache:
             im, gm = self.img, self.glass
-            if self.reveal is not None and q < 1:
+            if self.blur_in and q < 1:
+                r = (1 - q) * 22
+                im = self.img.filter(ImageFilter.GaussianBlur(r)) if r > 0.4 else self.img
+                s_ = 1.06 - 0.06 * q
+                im = im.resize((max(1, int(im.width * s_)), max(1, int(im.height * s_))), Image.BILINEAR)
+                im = im.copy()
+                im.putalpha(im.getchannel("A").point(lambda v: int(v * min(1.0, q * 1.8))))
+                self._cache[q] = (im, None)
+                im, gm = self._cache[q]
+            elif self.reveal is not None and q < 1:
                 x0, y0, x1, y1 = self._bbox
                 vis = int(x0 + (x1 - x0 + 30) * q)
                 im = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
@@ -718,7 +732,38 @@ def build_scene(sc, brand, idx, total):
     tipo = sc.get("tipo", "punto")
     X0, CW = 90, W - 180  # zona útil (márgenes seguros de Reels/TikTok)
 
-    if tipo == "portada":
+    if tipo == "portada" and sc.get("titulo_lineas"):
+        # titular editorial: líneas a todo el ancho, muy juntas, alternando tipografía condensada
+        # y extendida; cada línea entra desenfocada y se enfoca cuando se dice
+        LW = W - 2 * 70
+        y = 335
+        for i, ln in enumerate(sc["titulo_lineas"]):
+            est = ln.get("estilo", "condensada")
+            texto = ln["texto"].upper()
+            if est == "etiqueta":  # etiqueta pequeña monoespaciada sobre barra de color
+                f = font("mono", 40, brand)
+                tw = int(f.getlength(texto)) + 36
+                im = Image.new("RGBA", (tw, 62), brand["_acc"] + (255,))
+                ImageDraw.Draw(im).text((18, 31), texto, font=f, fill=c["tinta"], anchor="lm")
+                layers.append(Layer(im, 70, y + 8, 0.4 + i * 0.4, dur=0.3, dy=0, depth=0.3, blur_in=True,
+                                    sync=ln.get("palabra")))
+                y += 62 + 14
+                continue
+            kind = "ancha" if est == "ancha" else "titular"
+            size = 400
+            while size > 40 and font(kind, size, brand).getlength(texto) > LW * ln.get("ancho", 1.0):
+                size -= 4
+            f = font(kind, size, brand)
+            bb = f.getbbox(texto)
+            im = Image.new("RGBA", (bb[2] - bb[0] + 8, bb[3] - bb[1] + 8), (0, 0, 0, 0))
+            col = brand["_acc"] if ln.get("resaltado") else (255, 255, 255)
+            ImageDraw.Draw(im).text((4 - bb[0], 4 - bb[1]), texto, font=f, fill=col)
+            layers.append(Layer(im, 70, y, 0.4 + i * 0.4, dur=0.28, dy=0, depth=0.3, blur_in=True,
+                                sync=ln.get("palabra", ln["texto"].split()[0])))
+            y += im.height + 6  # interlineado muy apretado, como en el titular de referencia
+        sc["_bottom"] = y
+
+    elif tipo == "portada":
         # títulos apilados de arriba abajo en un lateral; cada línea se ajusta al ancho
         partes = sc.get("titulo_partes") or [{"texto": w, "tam": "l"} for w in sc["titulo"].replace("*", "").split()]
         caps = {"s": 60, "m": 130, "l": 180, "xl": 400}
@@ -1336,6 +1381,16 @@ def main():
                             break
             tl["stickers"].append(dict(img=sticker(im, stroke=14, angle=spec.get("giro", 0)),
                                        cx=spec.get("cx", 200), cy=spec.get("cy", 560), t=t_))
+        # capas sincronizadas con la voz: aparecen cuando se dice su palabra
+        for L in tl["layers"]:
+            if getattr(L, "sync", None):
+                target = norm(L.sync)
+                for cap in tl["caps"]:
+                    if len(cap) > 5:
+                        hit = next((st for st, w in zip(cap[4], cap[5]) if norm(w).startswith(target)), None)
+                        if hit is not None:
+                            L.delay = max(0.05, hit - 0.08)
+                            break
 
     # chispas de color que flotan (dinamismo sutil, no en la apertura)
     import random as _r

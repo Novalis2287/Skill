@@ -34,19 +34,37 @@
       "stickers": [
         {
           "imagen": "cepillo-electrico.png",
-          "cx": 400,
-          "cy": 555,
-          "alto": 440,
+          "cx": 930,
+          "cy": 890,
+          "alto": 380,
           "giro": 12,
           "palabra": "eléctrico"
         },
         {
           "imagen": "cepillo-manual.png",
-          "cx": 175,
-          "cy": 540,
-          "alto": 430,
-          "giro": -11,
+          "cx": 740,
+          "cy": 900,
+          "alto": 360,
+          "giro": -10,
           "palabra": "manual"
+        }
+      ],
+      "titulo_lineas": [
+        {
+          "texto": "¿Cepillo manual",
+          "estilo": "condensada",
+          "palabra": "cepillo"
+        },
+        {
+          "texto": "o eléctrico?",
+          "estilo": "ancha",
+          "resaltado": true,
+          "palabra": "electrico"
+        },
+        {
+          "texto": "¿Cuál elegir?",
+          "estilo": "etiqueta",
+          "palabra": "cual"
         }
       ]
     },
