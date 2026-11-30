@@ -10,7 +10,11 @@
       "audio": "voz1.m4a",
       "titulo_partes": [
         {
-          "texto": "5 cuidados",
+          "texto": "5",
+          "tam": "xl"
+        },
+        {
+          "texto": "cuidados",
           "tam": "l"
         },
         {
@@ -19,7 +23,7 @@
         },
         {
           "texto": "implante",
-          "tam": "xl",
+          "tam": "l",
           "resaltado": true
         }
       ]

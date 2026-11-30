@@ -94,9 +94,13 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   con tinte translúcido, reflejo y borde de luz.
 - **Neumorfismo**: botones, etiquetas, números e iconos con sombra clara arriba-izquierda y
   oscura abajo-derecha.
-- **Parallax sin giros**: al empezar, cada línea del título entra desde una profundidad
-  distinta y el doctor sube desde abajo en grande; al acabar su presentación (portada) la
-  miniatura se reduce a su tamaño fijo abajo a la izquierda. Las capas derivan suavemente
+- **Apertura documental** (portada): retrato vertical grande del doctor en el lateral derecho
+  (`presentador.retrato` en `marca.json`) con zoom lento tipo Ken Burns, rótulo con nombre y
+  cargo en cristal oscuro, viñeta y grano de película; títulos grandes apilados de arriba
+  abajo en el lateral izquierdo (cada línea de `titulo_partes` se ajusta al ancho de la
+  columna; usa palabras cortas por línea, p. ej. "5" / "cuidados" / "clave tras tu" /
+  "implante"). Todo entra con parallax, sin giros. Al acabar la presentación el retrato se
+  encoge hasta la miniatura circular fija abajo a la izquierda y los efectos se desvanecen. Las capas derivan suavemente
   según su profundidad y el fondo (degradado limpio, sin círculos) se desplaza despacio.
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
   izquierda a derecha a lo largo del vídeo.

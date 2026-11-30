@@ -22,7 +22,8 @@
   "presentador": {
     "nombre": "Dr. Martín Aguirre",
     "cargo": "Odontólogo · Novalis",
-    "foto": "presentador.jpg"
+    "foto": "presentador.jpg",
+    "retrato": "presentador-retrato.jpg"
   },
   "intro": null,
   "paleta_azules": [

@@ -33,8 +33,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 W, H = 1080, 1920
 AV = 370          # diámetro de la miniatura del presentador
 AV_X = 50         # margen izquierdo de la miniatura
-AV_BIG = 520      # miniatura grande durante la presentación (portada)
-BIG_CY = 1110     # centro vertical de la miniatura grande
+# apertura documental: retrato grande en un lateral + títulos apilados en el otro
+DOC_X, DOC_Y, DOC_W, DOC_H = 560, 360, 470, 860   # retrato (lado derecho)
+DOC_COL_X, DOC_COL_W = 60, 480                     # columna de títulos (lado izquierdo)
+DOC_CAP_Y = 1430                                   # subtítulos durante la apertura
 FPS = 30
 SKILL_DIR = Path(__file__).resolve().parent.parent
 
@@ -606,20 +608,31 @@ def build_scene(sc, brand, idx, total):
     X0, CW = 90, W - 180  # zona útil (márgenes seguros de Reels/TikTok)
 
     if tipo == "portada":
-        # título "editorial": líneas de distinto tamaño que entran con parallax
-        partes = sc.get("titulo_partes") or [{"texto": sc["titulo"].replace("*", ""), "tam": "l"}]
-        sizes = {"s": 58, "m": 104, "l": 132, "xl": 176}
-        y = 330
-        for i, pt in enumerate(partes):
-            size = sizes.get(pt.get("tam", "m"), 104)
-            bold = pt.get("tam", "m") != "s"
+        # títulos apilados de arriba abajo en un lateral; cada línea se ajusta al ancho
+        partes = sc.get("titulo_partes") or [{"texto": w, "tam": "l"} for w in sc["titulo"].replace("*", "").split()]
+        caps = {"s": 60, "m": 130, "l": 180, "xl": 400}
+        blocks = []
+        for pt in partes:
+            tam = pt.get("tam", "m")
+            bold = tam != "s"
             col = pal[1] if pt.get("resaltado") else ((255, 255, 255) if bold else pal[0])
             texto = pt["texto"].upper() if pt.get("mayus", bold) else pt["texto"]
-            t = text_block(texto, "redonda" if bold else "redonda_media", size, CW, col, brand, 2, line_gap=1.0)
+            kind = "redonda" if bold else "redonda_media"
+            size = caps.get(tam, 130)
+            while size > 30 and font(kind, size, brand).getlength(texto) > DOC_COL_W - 10:
+                size -= 4  # cada línea llena el ancho de la columna
+            t = text_block(texto, kind, size, DOC_COL_W, col, brand, 1, align="left", line_gap=1.0)
+            bb = t.getbbox() or (0, 0, t.width, t.height)
+            t = t.crop((0, bb[1], t.width, bb[3]))  # sin aire vertical: bloque compacto
+            blocks.append((t, bold))
+        total_h = sum(t.height for t, _ in blocks)
+        gap = max(14, min(120, (DOC_H - total_h) / max(1, len(blocks) - 1)))
+        y = DOC_Y + max(0, (DOC_H - total_h - gap * (len(blocks) - 1)) / 2)
+        for i, (t, bold) in enumerate(blocks):
             nt, npad = neu_text(t, bg_color_at(brand, y + t.height / 2), depth=1.0 if bold else 0.5)
             depth = [1.8, 1.0, 2.4, 1.4, 2.0][i % 5]
-            layers.append(Layer(nt, X0 - npad, y - npad, 0.12 + i * 0.16, dur=0.8, dy=120, depth=depth))
-            y += t.height + (10 if bold else 2)
+            layers.append(Layer(nt, DOC_COL_X - npad, y - npad, 0.25 + i * 0.18, dur=0.9, dy=140, depth=depth))
+            y += t.height + gap
 
     elif tipo in ("punto", "paso"):
         # bento: [número][icono] arriba, tarjeta grande con el contenido debajo
@@ -925,7 +938,8 @@ def load_brand(path):
     pres = brand.get("presentador") or {}
     if pres.get("foto") and (Path(path).parent / pres["foto"]).exists():
         brand["_avatar"] = make_avatar(Path(path).parent / pres["foto"], brand)
-        brand["_avatar_big"] = make_avatar(Path(path).parent / pres["foto"], brand, AV=AV_BIG)
+        rp = Path(path).parent / (pres.get("retrato") or pres["foto"])
+        brand["_retrato"] = Image.open(rp).convert("RGB")
     return brand
 
 
@@ -1041,6 +1055,64 @@ def main():
             k = 0.92 + 0.08 * math.sin((lt - 0.6) * 9)
         return Image.blend(intro_black, intro_base, max(0.0, min(1.0, k))).convert("RGBA")
 
+    doc = None
+    if brand.get("_avatar") is not None:
+        doc = {}
+        mask = Image.new("L", (DOC_W, DOC_H), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, DOC_W - 1, DOC_H - 1], 40, fill=255)
+        doc["mask"] = mask
+        frame = Image.new("RGBA", (DOC_W, DOC_H), (0, 0, 0, 0))
+        ImageDraw.Draw(frame).rounded_rectangle([0, 0, DOC_W - 1, DOC_H - 1], 40, outline=(255, 255, 255, 235), width=7)
+        doc["frame"] = frame
+        spad = 100  # solo sombra (sin cuerpo negro)
+        sm = Image.new("L", (DOC_W + spad * 2, DOC_H + spad * 2), 0)
+        ImageDraw.Draw(sm).rounded_rectangle([spad, spad + 26, spad + DOC_W, spad + DOC_H + 26], 40, fill=95)
+        sh = Image.new("RGBA", sm.size, (0, 0, 0, 0))
+        sh.putalpha(sm.filter(ImageFilter.GaussianBlur(34)))
+        doc["shadow"], doc["spad"] = sh, spad
+        # viñeta y grano de película (solo en la apertura)
+        vg = Image.new("L", (W // 4, H // 4), 0)
+        for yy in range(vg.height):
+            for xx in range(vg.width):
+                dx, dy_ = (xx / vg.width - 0.5) * 1.6, (yy / vg.height - 0.5) * 1.2
+                vg.putpixel((xx, yy), int(max(0, min(1, (dx * dx + dy_ * dy_) ** 0.5 - 0.35)) * 190))
+        vig = Image.new("RGBA", (W, H), (2, 20, 34, 0))
+        vig.putalpha(vg.resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(20)))
+        doc["vig"] = vig
+        import random
+        rnd = random.Random(7)
+        grains = []
+        for _ in range(6):
+            n = Image.frombytes("L", (W // 2, H // 2), bytes(rnd.getrandbits(8) for _ in range((W // 2) * (H // 2))))
+            gimg = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+            gimg.putalpha(n.resize((W, H), Image.NEAREST).point(lambda v: 22 if v > 200 else 0))
+            grains.append(gimg)
+        doc["grains"] = grains
+        # rótulo con el nombre (lower third documental) en cristal oscuro
+        pres = brand.get("presentador", {})
+        f1, f2 = font("redonda", 40, brand), font("redonda_media", 28, brand)
+        nombre, cargo = pres.get("nombre", ""), pres.get("cargo", "")
+        lw_ = int(max(f1.getlength(nombre), f2.getlength(cargo))) + 90
+        img, gm, gpad = glass_card(lw_, 128, 4, brand, radius=30)
+        dd = ImageDraw.Draw(img)
+        dd.rounded_rectangle([gpad + 26, gpad + 26, gpad + 34, gpad + 102], 4, fill=brand["_c"]["acento"])
+        dd.text((gpad + 56, gpad + 22), nombre, font=f1, fill=(255, 255, 255))
+        dd.text((gpad + 56, gpad + 74), cargo, font=f2, fill=paleta(brand)[1])
+        doc["lt"], doc["lt_gm"], doc["lt_pad"] = img, gm, gpad
+
+    def portrait(gt, lt, dur, w, h):
+        """Retrato con zoom lento (Ken Burns) recortado al tamaño pedido."""
+        src = brand["_retrato"]
+        asp = w / h
+        z = 1.0 - 0.10 * min(1.0, lt / max(1.0, dur))
+        ch = src.height * z
+        cw = min(src.width, ch * asp)
+        ch = cw / asp
+        fx, fy_ = 0.5, 0.32
+        x0 = max(0, min(src.width - cw, src.width * fx - cw / 2))
+        y0 = max(0, min(src.height - ch, src.height * fy_ - ch / 3))
+        return src.resize((int(w), int(h)), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+
     def frost(fr, x, y, gm):
         """Glassmorphism: desenfoca lo que hay detrás de la tarjeta."""
         x0, y0 = max(0, x), max(0, y)
@@ -1096,31 +1168,57 @@ def main():
                     speaking = (pill, a)
         if av:
             fy = int(7 * math.sin(gt * 1.7))  # flotación suave
-            k = 1.0  # 0 = grande (presentación), 1 = tamaño fijo
+            k = 1.0  # 0 = apertura documental, 1 = miniatura fija
             if tl.get("big"):
-                k = ease_out((lt - (tl["dur"] - 0.75)) / 0.75)
+                k = ease_out((lt - (tl["dur"] - 0.8)) / 0.8)
             if k < 1:
-                bigav = brand["_avatar_big"]
-                ent = ease_out((gt - 0.2) / 0.9)  # entrada con parallax (sube desde abajo)
+                ent = ease_out((gt - 0.1) / 1.0)  # entrada con parallax desde la derecha
                 if ent > 0:
-                    size = AV_BIG + (AV - AV_BIG) * k
-                    ccx = W / 2 + (AV_X + AV / 2 - W / 2) * k
-                    ccy = BIG_CY + (cy - BIG_CY) * k + 160 * (1 - ent) + fy
-                    sc_ = size / AV_BIG
-                    src = bigav["base"]
-                    if speaking and k == 0:
-                        g = bigav["glow"].copy()
-                        kk = 0.55 + 0.45 * math.sin(lt * 7.5)
-                        g.putalpha(g.getchannel("A").point(lambda v: int(v * kk)))
-                        src = g.copy()
-                        src.alpha_composite(bigav["base"])
-                    img = src.resize((max(1, int(src.width * sc_)), max(1, int(src.height * sc_))), Image.BILINEAR)
-                    if ent < 1:
-                        img.putalpha(img.getchannel("A").point(lambda v: int(v * ent)))
-                    fr.alpha_composite(img, (int(ccx - img.width / 2), int(ccy - img.height / 2)))
-                    tag, tp = bigav["tag"], bigav["tag_pad"]
-                    if ent >= 1:
-                        fr.alpha_composite(tag, (int(ccx - tag.width / 2), int(ccy + size / 2 - 24 - tp)))
+                    w_ = DOC_W + (AV - DOC_W) * k
+                    h_ = DOC_H + (AV - DOC_H) * k
+                    cx_ = DOC_X + DOC_W / 2 + (AV_X + AV / 2 - DOC_X - DOC_W / 2) * k + 220 * (1 - ent)
+                    cy_ = DOC_Y + DOC_H / 2 + (cy - DOC_Y - DOC_H / 2) * k
+                    x_, y_ = int(cx_ - w_ / 2), int(cy_ - h_ / 2)
+                    alpha = ent * (1 - k)
+                    rad = int(40 + (AV / 2 - 40) * k)
+                    ph = portrait(gt, lt, tl["dur"], w_, h_).convert("RGBA")
+                    m = Image.new("L", ph.size, 0)
+                    ImageDraw.Draw(m).rounded_rectangle([0, 0, ph.width - 1, ph.height - 1], rad, fill=int(255 * alpha))
+                    shd = doc["shadow"].resize((int(doc["shadow"].width * w_ / DOC_W), int(doc["shadow"].height * h_ / DOC_H)))
+                    shd.putalpha(shd.getchannel("A").point(lambda v: int(v * alpha)))
+                    fr.alpha_composite(shd, (x_ - int(doc["spad"] * w_ / DOC_W), y_ - int(doc["spad"] * h_ / DOC_H)))
+                    fr.paste(ph, (x_, y_), m)
+                    brd = Image.new("RGBA", ph.size, (0, 0, 0, 0))
+                    ImageDraw.Draw(brd).rounded_rectangle([0, 0, ph.width - 1, ph.height - 1], rad,
+                                                          outline=(255, 255, 255, int(235 * alpha)), width=7)
+                    fr.alpha_composite(brd, (x_, y_))
+                    # rótulo con el nombre: entra deslizándose desde la izquierda
+                    le = ease_out((lt - 1.0) / 0.6) * (1 - k)
+                    if le > 0:
+                        img = doc["lt"]
+                        if le < 1:
+                            img = img.copy()
+                            img.putalpha(img.getchannel("A").point(lambda v: int(v * le)))
+                        lx = DOC_X - 30 - doc["lt_pad"] - int(120 * (1 - le))
+                        ly = DOC_Y + DOC_H - 64 - doc["lt_pad"]
+                        frost(fr, lx, ly, doc["lt_gm"].point(lambda v: int(v * le)))
+                        fr.alpha_composite(img, (lx, ly))
+                if k > 0:  # la miniatura circular aparece en su sitio
+                    base = av["base"].copy()
+                    base.putalpha(base.getchannel("A").point(lambda v: int(v * k)))
+                    fr.alpha_composite(base, (AV_X - av["off"], cy - AV // 2 - av["off"] + fy))
+                    tag, tp = av["tag"].copy(), av["tag_pad"]
+                    tag.putalpha(tag.getchannel("A").point(lambda v: int(v * k)))
+                    fr.alpha_composite(tag, (AV_X + AV // 2 - tag.width // 2, cy + AV // 2 - 24 - tp + fy // 2))
+                # efectos documentales: viñeta + grano (se desvanecen al terminar la apertura)
+                fx_ = 1 - k
+                vig = doc["vig"]
+                if fx_ < 1:
+                    vig = vig.copy()
+                    vig.putalpha(vig.getchannel("A").point(lambda v: int(v * fx_)))
+                fr.alpha_composite(vig)
+                if fx_ > 0.5:
+                    fr.alpha_composite(doc["grains"][int(gt * FPS) % len(doc["grains"])])
             else:
                 ax, ay = AV_X - av["off"], cy - AV // 2 - av["off"] + fy
                 if speaking:  # halo que late mientras habla
@@ -1137,8 +1235,8 @@ def main():
             p = pill if k >= 1 else pill.copy()
             if k < 1:
                 p.putalpha(p.getchannel("A").point(lambda v: int(v * k)))
-            if tl.get("big"):  # bajo la miniatura grande, centrado
-                fr.alpha_composite(p, ((W - pill.width) // 2, BIG_CY + AV_BIG // 2 + 110 - pill.height // 2 + int(12 * (1 - k))))
+            if tl.get("big"):  # apertura documental: centrado bajo retrato y títulos
+                fr.alpha_composite(p, ((W - pill.width) // 2, DOC_CAP_Y - pill.height // 2 + int(12 * (1 - k))))
             else:
                 x = CAP_X_AV if av else (W - pill.width) // 2
                 fr.alpha_composite(p, (x, cy - pill.height // 2 + int(12 * (1 - k))))
