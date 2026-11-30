@@ -135,7 +135,7 @@
       "audio": "voz5.m4a",
       "visual": {
         "tipo": "temporizador",
-        "hasta": 60,
+        "hasta": 120,
         "texto": "Temporizador",
         "retardo": 0.5
       }
