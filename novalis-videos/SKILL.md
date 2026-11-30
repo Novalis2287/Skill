@@ -71,6 +71,24 @@ resaltarlas con el color de acento en títulos.
 | `mito` | `mito`, `realidad` | desmentir una creencia |
 | `dato` | `cifra`, `texto`, `fuente` | una cifra con fuente verificable |
 | `cierre` | `titulo`, `cta`, `contacto`, `icono` | llamada a la acción + aviso legal, siempre la última |
+| `bento` | `titulo`, `celdas` (≤ 6), `alto_fila`, `ritmo` | rejilla libre de tarjetas de distinto tamaño |
+
+Celdas de `bento`: `{"titulo", "texto", "cifra", "icono", "ancho": 1|2, "alto": 1|2, "tono": 0–4}`.
+`tono` elige el azul de la paleta (0 = celeste muy claro … 4 = azul marino); sin `tono` se
+alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "ancho": 1, "alto": 2, "tono": 4}`.
+
+## Estilo visual
+
+- **Bento grid**: tarjetas en rejilla de 2 columnas con tamaños distintos (`punto`, `lista`,
+  `dato`, `bento`); la altura de fila se ajusta al contenido.
+- **Paleta azul** de 5 saturaciones en `paleta_azules` (`marca.json`).
+- **Glassmorphism**: las tarjetas desenfocan en tiempo real el fondo que tienen detrás,
+  con tinte translúcido, reflejo y borde de luz.
+- **Neumorfismo**: botones, etiquetas, números e iconos con sombra clara arriba-izquierda y
+  oscura abajo-derecha.
+- **Giro y parallax**: al empezar, el logo y el icono de portada giran; la miniatura del
+  doctor gira del logo a su cara y luego flota. El decorado tiene dos planos que se desplazan
+  a distinta velocidad y cada capa entra y deriva según su profundidad.
 
 Iconos: `diente`, `implante`, `alineador`, `sonrisa`, `cepillo`, `check`, `alerta`, `reloj`,
 `calendario`, `estrella`, `pregunta`, `comida`, `escudo`.
