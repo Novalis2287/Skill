@@ -113,6 +113,14 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   abre, barrido diagonal y zoom. Las tarjetas entran con un pequeño rebote.
 - **Conectores** cortos del título de portada ("o", "vs", "y") se dibujan como una insignia
   redonda de color centrada entre las dos palabras que unen.
+- **Freeze sticker** (apertura): si `presentador.sticker` apunta a un recorte PNG sin
+  difuminar, el doctor aparece como pegatina (borde blanco grueso, sombra, inclinado -3°) con
+  destello blanco, sacudida breve y rebote. Las líneas del título se "dibujan" de izquierda a
+  derecha con una barra de color. Pegatinas de producto en la portada:
+  `"stickers": [{"imagen": "foto.png", "cx": 175, "cy": 555, "alto": 440, "giro": -13,
+  "palabra": "eléctrico"}]` (PNG recortado junto al guion; salta cuando el doctor dice esa
+  palabra). Usa fotos propias o con licencia CC0 / dominio público / CC BY (no CC BY-SA) y
+  anota los créditos en `CREDITOS.md` y en el texto del post.
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
   izquierda a derecha a lo largo del vídeo.
 

@@ -417,6 +417,29 @@ def neu_text(t, base, face=None, depth=1.0):
     return out, pad
 
 
+def sticker(img, stroke=16, angle=0.0, shadow_alpha=110):
+    """Efecto pegatina: recorte con borde blanco grueso, sombra suave y ligero giro."""
+    pad = stroke + 50
+    W2, H2 = img.width + pad * 2, img.height + pad * 2
+    a = Image.new("L", (W2, H2), 0)
+    a.paste(img.getchannel("A").point(lambda v: 255 if v > 110 else 0), (pad, pad))
+    outline = a.filter(ImageFilter.GaussianBlur(stroke * 0.55)).point(lambda v: 255 if v > 12 else 0)
+    outline = outline.filter(ImageFilter.GaussianBlur(1.2))
+    out = Image.new("RGBA", (W2, H2), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (W2, H2), (2, 20, 40, 0))
+    sm = Image.new("L", (W2, H2), 0)
+    sm.paste(outline, (6, 16))
+    sh.putalpha(sm.filter(ImageFilter.GaussianBlur(18)).point(lambda v: v * shadow_alpha // 255))
+    out.alpha_composite(sh)
+    white = Image.new("RGBA", (W2, H2), (255, 255, 255, 0))
+    white.putalpha(outline)
+    out.alpha_composite(white)
+    out.alpha_composite(img, (pad, pad))
+    if angle:
+        out = out.rotate(angle, resample=Image.BICUBIC, expand=True)
+    return out
+
+
 def bg_color_at(brand, y):
     c = brand["_c"]
     return mix(c["fondo1"], c["fondo2"], max(0, min(1, y / H)))
@@ -462,10 +485,12 @@ class Layer:
     glass = máscara para desenfocar el fondo detrás (glassmorphism)."""
 
     def __init__(self, img, x, y, delay=0.0, dur=0.6, dy=50, scale_in=False,
-                 depth=1.0, spin=0, back=None, glass=None, pop=False):
+                 depth=1.0, spin=0, back=None, glass=None, pop=False, reveal=None):
         self.img, self.x, self.y = img, int(x), int(y)
         self.delay, self.dur, self.dy, self.scale_in = delay, dur, dy, scale_in
         self.depth, self.spin, self.back, self.glass, self.pop = depth, spin, back, glass, pop
+        self.reveal = reveal  # color de la barra que "dibuja" la línea de izquierda a derecha
+        self._bbox = img.getbbox() or (0, 0, img.width, img.height)
         self._cache = {}
 
     def frame_img(self, t):
@@ -476,6 +501,16 @@ class Layer:
         q = round(p * 30) / 30
         if q not in self._cache:
             im, gm = self.img, self.glass
+            if self.reveal is not None and q < 1:
+                x0, y0, x1, y1 = self._bbox
+                vis = int(x0 + (x1 - x0 + 30) * q)
+                im = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
+                im.paste(self.img.crop((0, 0, max(1, min(vis, self.img.width)), self.img.height)), (0, 0))
+                ImageDraw.Draw(im).rounded_rectangle([vis - 4, y0 - 6, vis + 10, y1 + 6], 6, fill=self.reveal + (255,))
+                self._cache[q] = (im, None)
+                im, gm = self._cache[q]
+                ox = oy = 0
+                return im, self.x, self.y + int(self.dy * self.depth * (1 - p)), None
             if self.spin and q < 1:
                 th = (1 - q) * math.pi * self.spin
                 cs = math.cos(th)
@@ -692,7 +727,8 @@ def build_scene(sc, brand, idx, total):
                 y += 116 - gap * 0.3 + gap
                 continue
             nt, npad = neu_text(t, BRAND_FONDO, depth=1.0 if bold else 0.5)  # fondo liso de la apertura
-            layers.append(Layer(nt, DOC_COL_X - npad, y - npad, 0.25 + i * 0.18, dur=0.9, dy=140, depth=depth))
+            layers.append(Layer(nt, DOC_COL_X - npad, y - npad, 0.35 + i * 0.22, dur=0.55, dy=24, depth=depth,
+                                reveal=hex2rgb(brand.get("acentos", DEFAULT_ACENTOS)[i % 2])))
             y += t.height + gap
 
     elif tipo in ("punto", "paso"):
@@ -869,7 +905,7 @@ def caption_layers(chunks, brand, bubble=None, max_w=None, hl=None):
         for L in lens:
             starts.append(t0 + (t1 - t0) * acc_ / tot)
             acc_ += L
-        out.append((variants[0], t0, t1, variants, starts))
+        out.append((variants[0], t0, t1, variants, starts, [w for _, w in words]))
     return out
 
 
@@ -1024,6 +1060,8 @@ def load_brand(path):
     pres = brand.get("presentador") or {}
     if pres.get("foto") and (Path(path).parent / pres["foto"]).exists():
         brand["_avatar"] = make_avatar(Path(path).parent / pres["foto"], brand)
+        stp = Path(path).parent / (pres.get("sticker") or "")
+        brand["_sticker"] = Image.open(stp).convert("RGBA") if pres.get("sticker") and stp.exists() else None
         sp = Path(path).parent / (pres.get("silueta") or "")
         brand["_silueta"] = Image.open(sp).convert("RGBA") if pres.get("silueta") and sp.exists() else None
     return brand
@@ -1181,6 +1219,31 @@ def main():
                                     hl=acc_i)
     brand["_c"]["fondo1"] = BRAND_FONDO
 
+    # pegatinas de producto en la apertura: aparecen cuando se nombran
+    def norm(w):
+        return unicodedata.normalize("NFKD", w.lower()).encode("ascii", "ignore").decode().strip(".,;:!?¿¡")
+    for tl in scenes_tl:
+        tl["stickers"] = []
+        for spec in tl["sc"].get("stickers", []):
+            ip = Path(args.guion).parent / spec["imagen"]
+            if not ip.exists():
+                print(f"  Aviso: no encuentro la imagen de pegatina {ip}")
+                continue
+            im = Image.open(ip).convert("RGBA")
+            h_ = spec.get("alto", 340)
+            im = im.resize((max(1, int(im.width * h_ / im.height)), h_), Image.LANCZOS)
+            t_ = spec.get("t", 1.5)
+            if spec.get("palabra"):
+                target = norm(spec["palabra"])
+                for cap in tl["caps"]:
+                    if len(cap) > 5:
+                        hit = next((st for st, w in zip(cap[4], cap[5]) if norm(w).startswith(target)), None)
+                        if hit is not None:
+                            t_ = hit
+                            break
+            tl["stickers"].append(dict(img=sticker(im, stroke=14, angle=spec.get("giro", 0)),
+                                       cx=spec.get("cx", 200), cy=spec.get("cy", 560), t=t_))
+
     # chispas de color que flotan (dinamismo sutil, no en la apertura)
     import random as _r
     rr = _r.Random(3)
@@ -1219,7 +1282,13 @@ def main():
         doc = {}
         pal_ = paleta(brand)
         sil = brand.get("_silueta")
-        if sil is not None:
+        if brand.get("_sticker") is not None:  # freeze sticker: recorte con borde blanco y giro
+            st = brand["_sticker"]
+            sc_ = (SIL_H - 120) / st.height
+            st = st.resize((int(st.width * sc_), SIL_H - 120), Image.LANCZOS)
+            doc["sil"] = sticker(st, stroke=20, angle=-3)
+            doc["sticker"] = True
+        elif sil is not None:
             sc_ = SIL_H / sil.height
             sil = sil.resize((int(sil.width * sc_), SIL_H), Image.LANCZOS)
             fw = 340  # borde derecho de la foto: se funde con el fondo (curva suave)
@@ -1285,7 +1354,32 @@ def main():
         dimg.putalpha(dimg.getchannel("A").point(lambda v: int(v * alpha)))
         dy_ = int(10 * math.sin(gt * 0.9)) + int(240 * k)
         fr.alpha_composite(dimg, (DISC_C[0] - dimg.width // 2, DISC_C[1] - dimg.height // 2 + dy_))
-        if "sil" in doc:
+        if doc.get("sticker"):
+            # freeze sticker: aparece de golpe, grande, y se asienta con rebote
+            sil = doc["sil"]
+            pr = (gt - 0.12) / 0.5
+            if pr > 0:
+                sc_ = 1.22 - 0.22 * ease_out_back(pr, 2.2) + 0.03 * min(1.0, lt / max(1.0, tl["dur"]))
+                simg = sil.resize((int(sil.width * sc_), int(sil.height * sc_)), Image.BILINEAR)
+                a_ = min(1.0, pr * 6) * (1 - k)
+                if a_ < 1:
+                    simg.putalpha(simg.getchannel("A").point(lambda v: int(v * a_)))
+                sx = SIL_X - 40 - (simg.width - sil.width) // 2
+                sy = H - simg.height + 110 + int(420 * k)
+                fr.paste(simg, (sx, sy), simg)
+            for st in tl.get("stickers", []):  # pegatinas de producto, al nombrarlos
+                pr2 = (lt - st["t"]) / 0.45
+                if pr2 <= 0:
+                    continue
+                sc2 = max(0.05, ease_out_back(pr2, 2.4))
+                wob = 4 * math.sin(lt * 2.2 + st["t"])  # balanceo suave
+                im = st["img"].rotate(wob, resample=Image.BICUBIC, expand=True)
+                im = im.resize((max(1, int(im.width * sc2)), max(1, int(im.height * sc2))), Image.BILINEAR)
+                if k > 0:
+                    im.putalpha(im.getchannel("A").point(lambda v: int(v * (1 - k))))
+                fr.alpha_composite(im, (int(st["cx"] - im.width / 2), int(st["cy"] - im.height / 2 + 300 * k))) \
+                    if st["cy"] - im.height / 2 >= 0 else fr.paste(im, (int(st["cx"] - im.width / 2), int(st["cy"] - im.height / 2)), im)
+        elif "sil" in doc:
             # silueta: sube desde abajo (plano cercano) con zoom lento tipo Ken Burns
             sil = doc["sil"]
             z = 1.0 + 0.05 * min(1.0, lt / max(1.0, tl["dur"]))
@@ -1412,6 +1506,17 @@ def main():
             else:
                 x = CAP_X_AV if av else (W - pill.width) // 2
                 fr.alpha_composite(p, (x, cy - pill.height // 2 + int(12 * (1 - k))))
+        if tl.get("big") and doc is not None and doc.get("sticker") and 0.1 < gt < 0.6:
+            # "freeze": destello blanco + pequeña sacudida al aparecer la pegatina
+            fl = 1 - ease_out((gt - 0.1) / 0.35)
+            if fl > 0:
+                fr.alpha_composite(Image.new("RGBA", (W, H), (255, 255, 255, int(200 * fl))))
+            amp = int(12 * (1 - (gt - 0.1) / 0.5))
+            if amp > 0:
+                dx, dy = int(amp * math.sin(gt * 90)), int(amp * math.cos(gt * 70))
+                sh_ = Image.new("RGBA", (W, H), BRAND_FONDO + (255,))
+                sh_.paste(fr, (dx, dy))
+                fr = sh_
         return fr
 
     if args.preview:

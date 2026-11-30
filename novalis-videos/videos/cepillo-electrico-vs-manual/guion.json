@@ -26,7 +26,25 @@
         }
       ],
       "locucion": "¿Qué limpia mejor tus dientes, un cepillo eléctrico o uno manual? Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a explicar las principales diferencias entre ambos. Quédate hasta el final porque te voy a contar cuál recomiendo a mis pacientes.",
-      "audio": "voz1.m4a"
+      "audio": "voz1.m4a",
+      "stickers": [
+        {
+          "imagen": "cepillo-electrico.png",
+          "cx": 175,
+          "cy": 555,
+          "alto": 440,
+          "giro": -13,
+          "palabra": "eléctrico"
+        },
+        {
+          "imagen": "cepillo-manual.png",
+          "cx": 400,
+          "cy": 540,
+          "alto": 430,
+          "giro": 11,
+          "palabra": "manual"
+        }
+      ]
     },
     {
       "tipo": "bento",
