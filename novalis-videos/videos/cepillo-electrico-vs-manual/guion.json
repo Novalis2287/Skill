@@ -43,12 +43,12 @@
         {
           "titulo": "Más placa",
           "texto": "eliminada",
-          "tono": 0
+          "tono": "a"
         },
         {
           "titulo": "Menos",
           "texto": "inflamación de las encías",
-          "tono": 1
+          "tono": 0
         }
       ],
       "locucion": "Uno. Eliminación de placa bacteriana. Los estudios científicos demuestran que los cepillos eléctricos, especialmente los oscilantes-rotatorios, pueden eliminar más placa bacteriana y reducir la inflamación de las encías.",
@@ -73,7 +73,7 @@
           "icono": "estrella",
           "ancho": 1,
           "alto": 2,
-          "tono": 4
+          "tono": "a"
         }
       ],
       "locucion": "Dos. Técnica de cepillado. El cepillo manual requiere una mayor habilidad, mientras que el eléctrico realiza gran parte del movimiento por ti.",
@@ -97,14 +97,14 @@
           "cifra": "2 min",
           "texto": "Es el tiempo de cepillado recomendado",
           "ancho": 2,
-          "tono": 3
+          "tono": 4
         },
         {
           "titulo": "Temporizador",
           "texto": "En muchos eléctricos, para cumplirlos",
           "icono": "reloj",
           "ancho": 2,
-          "tono": 0
+          "tono": "a"
         }
       ],
       "locucion": "Cuatro. Tiempo de cepillado. Los temporizadores incorporados en muchos cepillos eléctricos te ayudan a cumplir los dos minutos recomendados.",
@@ -119,7 +119,7 @@
           "titulo": "Cepillo *eléctrico*",
           "icono": "cepillo",
           "ancho": 2,
-          "tono": 4
+          "tono": "a"
         },
         {
           "titulo": "Con sensor",
@@ -129,7 +129,7 @@
         {
           "titulo": "Cerdas",
           "texto": "suaves",
-          "tono": 1
+          "tono": 3
         }
       ],
       "locucion": "¿Cuál recomiendo a mis pacientes? Personalmente, recomiendo el cepillo eléctrico con sensor de presión y cabezal de cerdas suaves.",

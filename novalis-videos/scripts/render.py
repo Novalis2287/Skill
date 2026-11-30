@@ -58,6 +58,12 @@ def mix(c1, c2, t):
     return tuple(int(a + (b - a) * t) for a, b in zip(c1, c2))
 
 
+def ease_out_back(t, k=1.7):
+    """Entrada con un pequeño rebote (pasa de 1 y vuelve)."""
+    t = max(0.0, min(1.0, t))
+    return 1 + (k + 1) * (t - 1) ** 3 + k * (t - 1) ** 2
+
+
 def ease_out(t):
     t = max(0.0, min(1.0, t))
     return 1 - (1 - t) ** 3
@@ -292,15 +298,25 @@ def paleta(brand):
     return [hex2rgb(c) for c in brand.get("paleta_azules", DEFAULT_PALETA)]
 
 
+def tone_rgb(brand, tone):
+    return brand["_acc"] if tone == "a" else paleta(brand)[tone]
+
+
+def is_light(tone):
+    return tone == "a" or tone <= 1
+
+
 def tone_text(brand, tone):
     """Color de texto legible sobre cada tono (oscuro en claros, blanco en oscuros)."""
     colors = brand["_c"]
-    return colors["tinta"] if tone <= 1 else (255, 255, 255)
+    return colors["tinta"] if is_light(tone) else (255, 255, 255)
 
 
 def tone_highlight(brand, tone):
     pal = paleta(brand)
-    return pal[3] if tone <= 1 else pal[0]
+    if tone == "a":
+        return pal[4]
+    return pal[3] if tone <= 1 else brand["_acc"]
 
 
 def lighten(c, k):
@@ -316,11 +332,11 @@ def glass_card(w, h, tone, brand, radius=44):
     Devuelve (imagen con sombra, máscara de cristal, padding). El desenfoque del
     fondo se aplica en cada fotograma (ver render_frame)."""
     pal = paleta(brand)
-    tint = pal[tone]
+    tint = tone_rgb(brand, tone)
     card = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     mask = Image.new("L", (w, h), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius, fill=255)
-    body = Image.new("RGBA", (w, h), tint + (GLASS_ALPHA[tone],))
+    body = Image.new("RGBA", (w, h), tint + (225 if tone == "a" else GLASS_ALPHA[tone],))
     # reflejo diagonal (luz arriba-izquierda)
     g = Image.linear_gradient("L").resize((w, h)).rotate(0)
     g = g.point(lambda v: int(max(0, 70 - v * 0.55)))
@@ -446,10 +462,10 @@ class Layer:
     glass = máscara para desenfocar el fondo detrás (glassmorphism)."""
 
     def __init__(self, img, x, y, delay=0.0, dur=0.6, dy=50, scale_in=False,
-                 depth=1.0, spin=0, back=None, glass=None):
+                 depth=1.0, spin=0, back=None, glass=None, pop=False):
         self.img, self.x, self.y = img, int(x), int(y)
         self.delay, self.dur, self.dy, self.scale_in = delay, dur, dy, scale_in
-        self.depth, self.spin, self.back, self.glass = depth, spin, back, glass
+        self.depth, self.spin, self.back, self.glass, self.pop = depth, spin, back, glass, pop
         self._cache = {}
 
     def frame_img(self, t):
@@ -470,8 +486,8 @@ class Layer:
                 im = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
                 im.alpha_composite(src.resize((nw, src.height), Image.BILINEAR), ((self.img.width - nw) // 2, 0))
                 gm = None
-            elif self.scale_in and q < 1:
-                s = 0.85 + 0.15 * q
+            elif (self.scale_in or self.pop) and q < 1:
+                s = (0.86 + 0.14 * ease_out_back(min(1.0, (t - self.delay) / dur))) if self.pop else (0.85 + 0.15 * q)
                 im = im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.BILINEAR)
                 if gm is not None:
                     gm = gm.resize(im.size, Image.BILINEAR)
@@ -547,6 +563,7 @@ def tile(w, h, tone, brand, radius=44):
 
 
 def glass_layer(img, gm, pad, x, y, delay, depth=1.0, **kw):
+    kw.setdefault("pop", True)  # las tarjetas entran con un pequeño rebote
     return Layer(img, x - pad, y - pad, delay, glass=gm, depth=depth, **kw)
 
 
@@ -561,8 +578,8 @@ def cell_content(cell, w, h, tone, brand, measure=False):
     tall = cell.get("alto", 1) >= 2  # celda alta: icono grande arriba y título enorme
     if cell.get("icono"):
         isz = 96 if (w >= 600 or tall) else 60
-        icol = (255, 255, 255) if tone <= 1 else pal[0]
-        ibase = pal[3] if tone <= 1 else darken(pal[tone], 0.25)
+        icol = (255, 255, 255)
+        ibase = pal[4] if tone == "a" else (pal[3] if tone <= 1 else darken(brand["_acc"], 0.15))
         ic = icon(cell["icono"], int(isz * 0.62), icol + (255,), lighten(ibase, 0.55) + (255,))
         b, bp = neu(isz, isz, ibase, brand, radius=isz // 3, content=ic)
         if not tall:  # celda de una fila: icono en la esquina para ganar altura
@@ -588,7 +605,7 @@ def cell_content(cell, w, h, tone, brand, measure=False):
     if cell.get("texto"):
         size = cell.get("_tsize") or (48 if w > 600 else 40)
         kind = "bold" if not cell.get("titulo") else "regular"
-        col = ink if kind == "bold" else mix(ink, pal[tone], 0.2)
+        col = ink if kind == "bold" else mix(ink, tone_rgb(brand, tone), 0.2)
         t = text_block(cell["texto"], kind, size, inner, col, brand, 6, align="left", highlight=hl)
         lay.alpha_composite(t, (padx, y))
         y += t.height
@@ -615,7 +632,7 @@ def bento_layers(cells, brand, x0, y0, width, row_h, delay0=0.0, step=0.18, gap=
                 for i in range(r, r + rs):
                     rh[i] += extra
     rects = bento_layout(spans, x0, y0, width, row_h, gap, row_heights=[int(v) for v in rh])
-    tones_cycle = [3, 0, 2, 4, 1]
+    tones_cycle = [3, "a", 0, 4, 2]
     layers, bottom = [], y0
     for i, (cell, (x, y, w, h)) in enumerate(zip(cells, rects)):
         tone = cell.get("tono", tones_cycle[i % len(tones_cycle)])
@@ -642,8 +659,15 @@ def build_scene(sc, brand, idx, total):
         blocks = []
         for pt in partes:
             tam = pt.get("tam", "m")
+            if pt.get("insignia") or (tam == "s" and len(pt["texto"].strip()) <= 3):
+                # conector corto ("o", "vs", "y"): insignia redonda de color, centrada
+                acc2 = hex2rgb(brand.get("acentos", ["#FF7A6B"] * 2)[1])
+                f = font("redonda", 62, brand)
+                badge, bp = neu(116, 116, acc2, brand, pt["texto"].upper(), f, color=(255, 255, 255))
+                blocks.append((badge, "badge", bp))
+                continue
             bold = tam != "s"
-            col = pal[1] if pt.get("resaltado") else ((255, 255, 255) if bold else pal[0])
+            col = brand["_acc"] if pt.get("resaltado") else ((255, 255, 255) if bold else pal[0])
             texto = pt["texto"].upper() if pt.get("mayus", bold) else pt["texto"]
             kind = "redonda" if bold else "redonda_media"
             size = caps.get(tam, 130)
@@ -652,13 +676,22 @@ def build_scene(sc, brand, idx, total):
             t = text_block(texto, kind, size, DOC_COL_W, col, brand, 1, align="left", line_gap=1.0)
             bb = t.getbbox() or (0, 0, t.width, t.height)
             t = t.crop((0, bb[1], t.width, bb[3]))  # sin aire vertical: bloque compacto
-            blocks.append((t, bold))
-        total_h = sum(t.height for t, _ in blocks)
+            blocks.append((t, bold, 0))
+        total_h = sum((116 if b == "badge" else t.height) for t, b, _ in blocks)
         gap = max(22, min(44, (DOC_H - total_h) / max(1, len(blocks) - 1)))
         y = DOC_Y + max(0, (DOC_H - total_h - gap * (len(blocks) - 1)) / 2)
-        for i, (t, bold) in enumerate(blocks):
-            nt, npad = neu_text(t, c["fondo1"], depth=1.0 if bold else 0.5)  # fondo liso de la apertura
+        widths = [((t.getbbox() or (0, 0, t.width, 0))[2]) if b != "badge" else 0 for t, b, _ in blocks]
+        for i, (t, bold, bp) in enumerate(blocks):
             depth = [1.8, 1.0, 2.4, 1.4, 2.0][i % 5]
+            if bold == "badge":
+                # centrada bajo las palabras que une, solapando un poco ambas líneas
+                nb = [w_ for w_ in (widths[i - 1] if i else 0, widths[i + 1] if i + 1 < len(blocks) else 0) if w_]
+                cxb = DOC_COL_X + (sum(nb) / len(nb) if nb else DOC_COL_W) / 2
+                layers.append(Layer(t, cxb - 58 - bp, y - bp - gap * 0.15, 0.25 + i * 0.18, dur=0.7, dy=0,
+                                    depth=depth, pop=True))
+                y += 116 - gap * 0.3 + gap
+                continue
+            nt, npad = neu_text(t, BRAND_FONDO, depth=1.0 if bold else 0.5)  # fondo liso de la apertura
             layers.append(Layer(nt, DOC_COL_X - npad, y - npad, 0.25 + i * 0.18, dur=0.9, dy=140, depth=depth))
             y += t.height + gap
 
@@ -673,14 +706,14 @@ def build_scene(sc, brand, idx, total):
         dd = ImageDraw.Draw(lay)
         dd.text((38, 40), sc.get("etiqueta", "CONSEJO").upper(), font=font("bold", 30, brand), fill=pal[1])
         if sc.get("numero") is not None:
-            dd.text((34, h - 20), f"{int(sc['numero']):02d}", font=font("bold", 150, brand), fill=(255, 255, 255), anchor="ls")
+            dd.text((34, h - 20), f"{int(sc['numero']):02d}", font=font("redonda", 150, brand), fill=brand["_acc"], anchor="ls")
         img.alpha_composite(lay, (pad, pad))
         layers.append(glass_layer(img, gm, pad, x, y, 0.0, depth=0.7))
         # celda icono (neumórfica dentro de cristal)
         x, y, w, h = rects[1]
-        img, gm, pad = glass_card(w, h, 2, brand)
-        ic = icon(sc.get("icono", "diente"), 120, (255, 255, 255, 255), pal[0] + (255,))
-        b, bp = neu(170, 170, pal[2], brand, radius=56, content=ic)
+        img, gm, pad = glass_card(w, h, "a", brand)  # celda de color (acento de la escena)
+        ic = icon(sc.get("icono", "diente"), 120, (255, 255, 255, 255), c["tinta"] + (255,))
+        b, bp = neu(170, 170, darken(brand["_acc"], 0.12), brand, radius=56, content=ic)
         img.alpha_composite(b, (pad + (w - 170) // 2 - bp, pad + (h - 170) // 2 - bp))
         layers.append(glass_layer(img, gm, pad, x, y, 0.15, depth=1.3))
         # tarjeta principal (alto según contenido)
@@ -727,7 +760,7 @@ def build_scene(sc, brand, idx, total):
     elif tipo == "lista":
         y = 350
         if sc.get("titulo"):
-            t = text_block(sc["titulo"], "bold", 64, CW, txt, brand, 2, highlight=pal[1])
+            t = text_block(sc["titulo"], "bold", 64, CW, txt, brand, 2, highlight=brand["_acc"])
             layers.append(Layer(t, X0, y, 0.0, depth=1.2))
             y += t.height + 30
         items = sc["items"][:5]
@@ -745,7 +778,7 @@ def build_scene(sc, brand, idx, total):
     elif tipo == "bento":
         y = 350
         if sc.get("titulo"):
-            t = text_block(sc["titulo"], "bold", 64, CW, txt, brand, 2, highlight=pal[1])
+            t = text_block(sc["titulo"], "bold", 64, CW, txt, brand, 2, highlight=brand["_acc"])
             layers.append(Layer(t, X0, y, 0.0, depth=1.2))
             y += t.height + 30
         ls, _ = bento_layers(sc["celdas"], brand, X0, y, CW, sc.get("alto_fila", 220), delay0=0.25,
@@ -754,15 +787,15 @@ def build_scene(sc, brand, idx, total):
 
     elif tipo == "cierre":
         ic = icon(sc.get("icono", "sonrisa"), 120, (255, 255, 255, 255), pal[1] + (255,))
-        disc, dp = neu(190, 190, bg_color_at(brand, 400), brand, content=ic)
+        disc, dp = neu(190, 190, darken(brand["_acc"], 0.1), brand, content=ic)
         layers.append(Layer(disc, (W - 190) / 2 - dp, 340 - dp, 0.0, dy=60, depth=1.5))
-        t = text_block(sc.get("titulo", "¿Tienes dudas?"), "bold", 84, CW, txt, brand, 3, highlight=pal[1])
+        t = text_block(sc.get("titulo", "¿Tienes dudas?"), "bold", 84, CW, txt, brand, 3, highlight=brand["_acc"])
         layers.append(Layer(t, X0, 560, 0.15, depth=1.1))
         y = 590 + t.height
         cta = sc.get("cta", brand.get("cta", "Pide tu cita"))
         f = font("bold", 48, brand)
         bw = int(f.getlength(cta)) + 130
-        btn, bp = neu(bw, 120, bg_color_at(brand, y), brand, cta, f)
+        btn, bp = neu(bw, 120, brand["_acc"], brand, cta, f, color=c["tinta"])
         layers.append(Layer(btn, (W - bw) / 2 - bp, y - bp, 0.35, scale_in=True, dy=0, depth=0.6))
         y += 160
         contacto = sc.get("contacto") or brand.get("contacto")
@@ -780,9 +813,11 @@ def build_scene(sc, brand, idx, total):
     return layers
 
 
-def caption_layers(chunks, brand, bubble=None, max_w=None):
-    """Pre-renderiza cada fragmento de subtítulo como una 'píldora'."""
-    colors = {k: hex2rgb(v) for k, v in brand["colores"].items()}
+def caption_layers(chunks, brand, bubble=None, max_w=None, hl=None):
+    """Pre-renderiza cada fragmento como píldora/bocadillo, con una variante por palabra
+    para el efecto karaoke (la palabra que se está diciendo va en color)."""
+    colors = brand["_c"]
+    hl = hl or colors["acento"]
     out = []
     if bubble is None:
         bubble = brand.get("_avatar") is not None
@@ -801,19 +836,40 @@ def caption_layers(chunks, brand, bubble=None, max_w=None):
                 lines, mw = trial, mw - 20
         asc, desc = f.getmetrics()
         lh = int((asc + desc) * 1.12)
-        bw = int(max(f.getlength(l) for l in lines)) + 64
+        bw = int(max(f.getlength(l) + 6 * (len(l.split()) - 1) for l in lines)) + 64
         bh = lh * len(lines) + 40
-        pill = Image.new("RGBA", (bw + tail, bh), (0, 0, 0, 0))
-        pill.alpha_composite(rounded((bw, bh), 30, colors["tinta"] + (225,)), (tail, 0))
-        d = ImageDraw.Draw(pill)
+        base = Image.new("RGBA", (bw + tail, bh), (0, 0, 0, 0))
+        base.alpha_composite(rounded((bw, bh), 30, colors["tinta"] + (230,)), (tail, 0))
         if bubble:  # pico del bocadillo apuntando al presentador
-            d.polygon([(0, bh / 2), (tail + 2, bh / 2 - 18), (tail + 2, bh / 2 + 18)], fill=colors["tinta"] + (225,))
-        for i, l in enumerate(lines):
-            if bubble:
-                d.text((tail + 32, 20 + i * lh + lh / 2), l, font=f, fill=(255, 255, 255), anchor="lm")
-            else:
-                d.text((bw / 2, 22 + i * lh + lh / 2), l, font=f, fill=(255, 255, 255), anchor="mm")
-        out.append((pill, t0, t1))
+            ImageDraw.Draw(base).polygon([(0, bh / 2), (tail + 2, bh / 2 - 18), (tail + 2, bh / 2 + 18)],
+                                         fill=colors["tinta"] + (230,))
+        words = [(li, w) for li, l in enumerate(lines) for w in l.split(" ")]
+        variants = []
+        for k in range(len(words)):
+            pill = base.copy()
+            d = ImageDraw.Draw(pill)
+            wi = 0
+            for li, l in enumerate(lines):
+                lw = f.getlength(l)
+                x = (tail + 32) if bubble else (bw - lw) / 2
+                yc = 20 + li * lh + lh / 2
+                for w in l.split(" "):
+                    if wi == k:  # resalte de la palabra actual
+                        ww = f.getlength(w)
+                        d.rounded_rectangle([x - 6, yc - lh / 2 + 6, x + ww + 6, yc + lh / 2 - 4], 10, fill=hl)
+                        d.text((x, yc), w, font=f, fill=colors["tinta"], anchor="lm")
+                    else:
+                        d.text((x, yc), w, font=f, fill=(255, 255, 255), anchor="lm")
+                    x += f.getlength(w + " ") + 6  # algo más de aire entre palabras
+                    wi += 1
+            variants.append(pill)
+        # tiempo de cada palabra, proporcional a su longitud
+        lens = [len(w) + 2 for _, w in words]
+        tot, acc_, starts = sum(lens), 0, []
+        for L in lens:
+            starts.append(t0 + (t1 - t0) * acc_ / tot)
+            acc_ += L
+        out.append((variants[0], t0, t1, variants, starts))
     return out
 
 
@@ -963,6 +1019,7 @@ def load_brand(path):
         if lp.exists():
             brand["_logo_img"] = Image.open(lp).convert("RGBA")
     brand["_c"] = {k: hex2rgb(v) for k, v in brand["colores"].items()}
+    brand["_acc"] = hex2rgb((brand.get("acentos") or DEFAULT_ACENTOS)[0])
     brand["_avatar"] = None
     pres = brand.get("presentador") or {}
     if pres.get("foto") and (Path(path).parent / pres["foto"]).exists():
@@ -970,6 +1027,50 @@ def load_brand(path):
         sp = Path(path).parent / (pres.get("silueta") or "")
         brand["_silueta"] = Image.open(sp).convert("RGBA") if pres.get("silueta") and sp.exists() else None
     return brand
+
+
+DEFAULT_ACENTOS = ["#FFC145", "#FF7A6B", "#3FD9B5", "#B9A5FF"]   # ámbar, coral, menta, lavanda
+DEFAULT_FONDOS = [["#0A6FC2", "#063F7E"], ["#0796B8", "#045F80"], ["#2E68D6", "#1A3F8F"],
+                  ["#0B86C9", "#07507F"], ["#1C5FB8", "#0B3570"]]
+BRAND_FONDO = (5, 139, 192)
+TR_DUR = 0.5
+TRANSICIONES = ["empuje", "circulo", "barrido", "zoom"]
+
+
+def transition(pf, nf, p, kind, acc):
+    """Mezcla el último fotograma de la escena anterior (pf) con el nuevo (nf)."""
+    e = ease_out(p) if kind != "empuje" else (1 - (1 - p) ** 3)
+    if kind == "empuje":  # la escena nueva empuja a la anterior hacia la izquierda
+        out = Image.new("RGBA", (W, H))
+        dx = int(W * e)
+        out.paste(pf.crop((dx, 0, W, H)), (0, 0))
+        out.paste(nf.crop((0, 0, dx, H)), (W - dx, 0))
+        if 0 < dx < W:
+            ImageDraw.Draw(out).rectangle([W - dx - 10, 0, W - dx + 10, H], fill=acc + (255,))
+        return out
+    if kind == "circulo":  # círculo que se abre desde el centro con borde de color
+        r = int(e * 1150)
+        m = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(m).ellipse([W / 2 - r, H / 2 - r, W / 2 + r, H / 2 + r], fill=255)
+        out = Image.composite(nf, pf, m)
+        if r > 0:
+            ImageDraw.Draw(out).ellipse([W / 2 - r, H / 2 - r, W / 2 + r, H / 2 + r], outline=acc + (255,), width=16)
+        return out
+    if kind == "barrido":  # barrido diagonal con franja de color
+        off = int(-700 + e * (W + 1400))
+        m = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(m).polygon([(0, 0), (off, 0), (off - 700, H), (0, H)], fill=255)
+        out = Image.composite(nf, pf, m)
+        band = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(band).polygon([(off, 0), (off + 46, 0), (off - 654, H), (off - 700, H)], fill=acc + (255,))
+        out.alpha_composite(band)
+        return out
+    if kind == "zoom":  # la anterior se acerca y se desvanece
+        z = 1 + 0.18 * e
+        zw, zh = int(W * z), int(H * z)
+        big = pf.resize((zw, zh), Image.BILINEAR).crop(((zw - W) // 2, (zh - H) // 2, (zw - W) // 2 + W, (zh - H) // 2 + H))
+        return Image.blend(big, nf, e)
+    return Image.blend(pf, nf, e)
 
 
 def main():
@@ -1056,13 +1157,42 @@ def main():
     lg0.thumbnail((260, 72))
     logo_pill, logo_pad = neu(lg0.width + 56, lg0.height + 34, bg_color_at(brand, 200), brand, content=lg0)
     scenes_tl = [tl for tl in timeline if not tl.get("intro")]
+    global BRAND_FONDO
+    BRAND_FONDO = brand["_c"]["fondo1"]  # azul liso de la apertura
+    acentos = [hex2rgb(h) for h in brand.get("acentos", DEFAULT_ACENTOS)]
+    fondos = [(hex2rgb(a), hex2rgb(b)) for a, b in brand.get("fondos", DEFAULT_FONDOS)]
+    base_acc = brand["_c"]["acento"]
     for i, tl in enumerate(scenes_tl):
+        # cada escena: su propio azul de fondo y su color de acento
+        acc_i = acentos[i % len(acentos)]
+        brand["_acc"] = acc_i
+        tl["acc"] = acc_i
+        if i > 0:
+            brand["_c"]["fondo1"], brand["_c"]["fondo2"] = fondos[(i - 1) % len(fondos)]
+        tl["bg"] = make_background(brand)
+        brand["_c"]["acento"] = acc_i
         tl["hdr"] = header(brand, i, len(scenes_tl))
+        brand["_c"]["acento"] = base_acc
         tl["layers"] = build_scene(tl["sc"], brand, i, len(scenes_tl))
         big = i == 0 and brand.get("_avatar") is not None and tl["sc"].get("tipo") == "portada"
         tl["big"] = big
         tl["caps"] = caption_layers([(c, a - tl["start"], b - tl["start"]) for c, a, b in tl["chunks"]], brand,
-                                    bubble=True if big else None, max_w=(W - DOC_CAP_X - 50 - 100) if big else None)
+                                    bubble=True if big else None, max_w=(W - DOC_CAP_X - 50 - 100) if big else None,
+                                    hl=acc_i)
+    brand["_c"]["fondo1"] = BRAND_FONDO
+
+    # chispas de color que flotan (dinamismo sutil, no en la apertura)
+    import random as _r
+    rr = _r.Random(3)
+    sparks = []
+    for j in range(14):
+        sz = rr.randint(14, 30)
+        col = acentos[j % len(acentos)] if j % 3 else (255, 255, 255)
+        im = Image.new("RGBA", (sz * 4, sz * 4), (0, 0, 0, 0))
+        star(ImageDraw.Draw(im), sz * 2, sz * 2, sz * 2 - 2, col + (255,))
+        im = im.resize((sz, sz), Image.LANCZOS)
+        sparks.append(dict(img=im, x=rr.uniform(40, W - 60), y=rr.uniform(300, H - 200),
+                           vy=rr.uniform(12, 30), ph=rr.uniform(0, 6.28), sp=rr.uniform(1.5, 3.5)))
 
     if intro_img is not None:
         lw = 1000
@@ -1192,9 +1322,16 @@ def main():
         if tl.get("big"):  # apertura: azul liso, sin degradados ni manchas
             fr = Image.new("RGBA", (W, H), brand["_c"]["fondo1"] + (255,))
         else:
-            fr = base_bg.copy()
+            fr = tl.get("bg", base_bg).copy()
             fr.alpha_composite(deco_far.crop((0, min(699, int(gt * 3)), W, min(699, int(gt * 3)) + H)))
-            fr.alpha_composite(deco_near.crop((0, min(699, int(gt * 10)), W, min(699, int(gt * 10)) + H)))
+            for sp in sparks:  # chispas que suben y titilan
+                a_ = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(gt * sp["sp"] + sp["ph"]))
+                yy = (sp["y"] - gt * sp["vy"]) % (H - 300) + 250
+                im = sp["img"]
+                if a_ < 1:
+                    im = im.copy()
+                    im.putalpha(im.getchannel("A").point(lambda v: int(v * a_ * 0.8)))
+                fr.alpha_composite(im, (int(sp["x"]), int(yy)))
         fr.alpha_composite(tl["hdr"], (0, 150))
         # logo neumórfico que avanza por la barra de progreso (izquierda -> derecha)
         frac = max(0.0, min(1.0, gt / total))
@@ -1221,8 +1358,12 @@ def main():
             cy = 1330 if cierre else CAPTION_Y  # en el cierre, por encima del aviso legal
         speaking = None
         if with_caps:
-            for pill, a, b in tl["caps"]:
+            for cap in tl["caps"]:
+                pill, a, b = cap[0], cap[1], cap[2]
                 if a <= lt < b:
+                    if len(cap) > 3:  # karaoke
+                        wi = max(i for i, st in enumerate(cap[4]) if st <= lt) if cap[4][0] <= lt else 0
+                        pill = cap[3][wi]
                     speaking = (pill, a)
         if av:
             fy = int(7 * math.sin(gt * 1.7))  # flotación suave
@@ -1328,10 +1469,11 @@ def main():
         tl = timeline[idx]
         lt = gt - tl["start"]
         fr = render_frame(tl, lt)
-        if idx > 0 and lt < 0.25:  # fundido cruzado con la escena anterior
+        if idx > 0 and lt < TR_DUR:  # transición con la escena anterior
             prev = timeline[idx - 1]
             pf = render_frame(prev, prev["dur"] - 0.01, with_caps=False)
-            fr = Image.blend(pf, fr, ease_out(lt / 0.25))
+            kind = TRANSICIONES[(idx - 1) % len(TRANSICIONES)] if not prev.get("big") else "fundido"
+            fr = transition(pf, fr, lt / TR_DUR, kind, tl.get("acc", (255, 200, 80)))
         proc.stdin.write(fr.convert("RGB").tobytes())
         if fi % (FPS * 5) == 0:
             print(f"  {gt:5.1f}/{total:.1f} s", flush=True)

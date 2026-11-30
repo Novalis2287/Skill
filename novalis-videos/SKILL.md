@@ -104,6 +104,15 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   manchas, viñeta ni grano) y disco liso. Todo
   entra con parallax, sin giros. Al acabar la presentación la silueta baja y se desvanece y
   aparece la miniatura circular fija.
+- **Color y ritmo**: cada escena tiene su propio azul de fondo (`fondos` en `marca.json`) y un
+  color de acento que rota (`acentos`: ámbar, coral, menta, lavanda). El acento colorea la
+  barra de progreso, las palabras destacadas, los números, los iconos, el botón final, una
+  celda de cada bento (`"tono": "a"`) y la palabra que se está diciendo en los subtítulos
+  (efecto karaoke). Chispas de color flotan en el fondo (excepto en la apertura).
+- **Transiciones** entre escenas, rotando: empuje lateral con franja de color, círculo que se
+  abre, barrido diagonal y zoom. Las tarjetas entran con un pequeño rebote.
+- **Conectores** cortos del título de portada ("o", "vs", "y") se dibujan como una insignia
+  redonda de color centrada entre las dos palabras que unen.
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
   izquierda a derecha a lo largo del vídeo.
 
