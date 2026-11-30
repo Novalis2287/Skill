@@ -694,12 +694,21 @@ def build_scene(sc, brand, idx, total):
         blocks = []
         for pt in partes:
             tam = pt.get("tam", "m")
-            if pt.get("insignia") or (tam == "s" and len(pt["texto"].strip()) <= 3):
-                # conector corto ("o", "vs", "y"): insignia redonda de color, centrada
+            if pt.get("insignia"):
+                # insignia redonda de color (opcional)
                 acc2 = hex2rgb(brand.get("acentos", ["#FF7A6B"] * 2)[1])
                 f = font("redonda", 62, brand)
                 badge, bp = neu(116, 116, acc2, brand, pt["texto"].upper(), f, color=(255, 255, 255))
                 blocks.append((badge, "badge", bp))
+                continue
+            if tam == "s" and len(pt["texto"].strip()) <= 3:
+                # conector corto ("o", "y", "vs"): letra sola, sin fondo, centrada entre las palabras
+                f = font("redonda", 78, brand)
+                tx = pt["texto"].strip()
+                bbw = f.getbbox(tx)
+                t = Image.new("RGBA", (bbw[2] - bbw[0] + 4, bbw[3] - bbw[1] + 4), (0, 0, 0, 0))
+                ImageDraw.Draw(t).text((2 - bbw[0], 2 - bbw[1]), tx, font=f, fill=(255, 255, 255))
+                blocks.append((t, "conector", 0))
                 continue
             bold = tam != "s"
             col = brand["_acc"] if pt.get("resaltado") else ((255, 255, 255) if bold else pal[0])
@@ -715,7 +724,8 @@ def build_scene(sc, brand, idx, total):
         total_h = sum((116 if b == "badge" else t.height) for t, b, _ in blocks)
         gap = max(22, min(44, (DOC_H - total_h) / max(1, len(blocks) - 1)))
         y = DOC_Y + max(0, (DOC_H - total_h - gap * (len(blocks) - 1)) / 2)
-        widths = [((t.getbbox() or (0, 0, t.width, 0))[2]) if b != "badge" else 0 for t, b, _ in blocks]
+        widths = [((t.getbbox() or (0, 0, t.width, 0))[2]) if b not in ("badge", "conector") else 0
+                  for t, b, _ in blocks]
         for i, (t, bold, bp) in enumerate(blocks):
             depth = [1.8, 1.0, 2.4, 1.4, 2.0][i % 5]
             if bold == "badge":
@@ -725,6 +735,14 @@ def build_scene(sc, brand, idx, total):
                 layers.append(Layer(t, cxb - 58 - bp, y - bp - gap * 0.15, 0.25 + i * 0.18, dur=0.7, dy=0,
                                     depth=depth, pop=True))
                 y += 116 - gap * 0.3 + gap
+                continue
+            if bold == "conector":
+                nb = [w_ for w_ in (widths[i - 1] if i else 0, widths[i + 1] if i + 1 < len(blocks) else 0) if w_]
+                cxb = DOC_COL_X + (sum(nb) / len(nb) if nb else DOC_COL_W) / 2
+                nt, npad = neu_text(t, BRAND_FONDO, depth=0.7)
+                layers.append(Layer(nt, cxb - t.width / 2 - npad, y - npad, 0.35 + i * 0.22, dur=0.5, dy=0,
+                                    depth=depth, pop=True))
+                y += t.height + gap
                 continue
             nt, npad = neu_text(t, BRAND_FONDO, depth=1.0 if bold else 0.5)  # fondo liso de la apertura
             layers.append(Layer(nt, DOC_COL_X - npad, y - npad, 0.35 + i * 0.22, dur=0.55, dy=24, depth=depth,

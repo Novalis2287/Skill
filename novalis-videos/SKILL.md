@@ -111,8 +111,9 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   (efecto karaoke). Chispas de color flotan en el fondo (excepto en la apertura).
 - **Transiciones** entre escenas, rotando: empuje lateral con franja de color, círculo que se
   abre, barrido diagonal y zoom. Las tarjetas entran con un pequeño rebote.
-- **Conectores** cortos del título de portada ("o", "vs", "y") se dibujan como una insignia
-  redonda de color centrada entre las dos palabras que unen.
+- **Conectores** cortos del título de portada ("o", "vs", "y") van como letra sola, sin fondo,
+  centrada entre las dos palabras que unen (con `"insignia": true` se dibujan en una insignia
+  redonda de color).
 - **Freeze sticker** (apertura): si `presentador.sticker` apunta a un recorte PNG sin
   difuminar, el doctor aparece como pegatina (borde blanco grueso, sombra, inclinado -3°) con
   destello blanco, sacudida breve y rebote. Las líneas del título se "dibujan" de izquierda a
