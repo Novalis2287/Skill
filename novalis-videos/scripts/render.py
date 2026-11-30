@@ -669,7 +669,7 @@ def cell_content(cell, w, h, tone, brand, measure=False):
             lay.alpha_composite(b, (padx - bp, y - bp))
             y += isz + 26
     if cell.get("cifra"):
-        f = font("bold", 150 if w > 600 else 110, brand)
+        f = font("bold", 124 if w > 600 else 104, brand)
         lay_t = Image.new("RGBA", (w, f.size + 20), (0, 0, 0, 0))
         ImageDraw.Draw(lay_t).text((padx, (f.size + 20) // 2), cell["cifra"], font=f, fill=hl, anchor="lm")
         lay.alpha_composite(lay_t, (0, y - 10))
@@ -722,6 +722,57 @@ def bento_layers(cells, brand, x0, y0, width, row_h, delay0=0.0, step=0.18, gap=
         layers.append(glass_layer(img, gm, pad, x, y, delay0 + i * step, depth=depth))
         bottom = max(bottom, y + h)
     return layers, bottom
+
+
+def editorial_title(titulo, brand, y, numero=None, etiqueta=None, cap_c=104, cap_w=82, delay0=0.0, x=70):
+    """Titular con el estilo de la apertura: etiqueta monoespaciada ("CONSEJO 2"), línea
+    condensada (Anton, blanco) y palabra destacada *así* en letra extendida (Archivo Black,
+    color de acento). Cada línea entra desenfocada y se sincroniza con la voz."""
+    LW = W - 2 * x
+    m = re.match(r"^\s*(\d+)\s*[.)]\s*(.*)$", titulo)
+    if m:
+        numero = numero if numero is not None else int(m.group(1))
+        titulo = m.group(2)
+    tag = etiqueta or (f"CONSEJO {int(numero)}" if numero is not None else None)
+    hm = re.match(r"^(.*?)\*([^*]+)\*(.*)$", titulo)
+    lines = []
+    if hm:
+        before, hl, after = hm.group(1).strip(), hm.group(2).strip(), hm.group(3).strip()
+        if after and all(ch in "?!.,…:;¿¡" for ch in after):
+            hl, after = hl + after, ""
+        if before:
+            lines.append(("condensada", before))
+        lines.append(("ancha", hl))
+        if after:
+            lines.append(("condensada", after))
+    else:
+        lines.append(("condensada", titulo.strip()))
+    layers, d = [], delay0
+    c = brand["_c"]
+    if tag:
+        f = font("mono", 36, brand)
+        tw = int(f.getlength(tag)) + 32
+        im = Image.new("RGBA", (tw, 56), brand["_acc"] + (255,))
+        ImageDraw.Draw(im).text((16, 28), tag, font=f, fill=c["tinta"], anchor="lm")
+        layers.append(Layer(im, x, y, d, dur=0.28, dy=0, depth=0.3, blur_in=True))
+        y += 56 + 12
+        d += 0.12
+    for est, texto in lines:
+        texto = texto.upper()
+        kind = "ancha" if est == "ancha" else "titular"
+        size = cap_w if est == "ancha" else cap_c
+        while size > 36 and font(kind, size, brand).getlength(texto) > LW:
+            size -= 2
+        f = font(kind, size, brand)
+        bb = f.getbbox(texto)
+        im = Image.new("RGBA", (bb[2] - bb[0] + 8, bb[3] - bb[1] + 8), (0, 0, 0, 0))
+        col = brand["_acc"] if est == "ancha" else (255, 255, 255)
+        ImageDraw.Draw(im).text((4 - bb[0], 4 - bb[1]), texto, font=f, fill=col)
+        first = re.sub(r"[^\wáéíóúüñÁÉÍÓÚÜÑ]", "", texto.split()[0]) if texto.split() else None
+        layers.append(Layer(im, x, y, d, dur=0.28, dy=0, depth=0.3, blur_in=True, sync=first))
+        y += im.height + 6
+        d += 0.18
+    return layers, y
 
 
 def build_scene(sc, brand, idx, total):
@@ -832,56 +883,24 @@ def build_scene(sc, brand, idx, total):
                                 reveal=hex2rgb(brand.get("acentos", DEFAULT_ACENTOS)[i % 2])))
             y += t.height + gap
 
-    elif tipo in ("punto", "paso") and sc.get("visual"):
-        # tarjeta ancha: número grande a la izquierda + título y texto; el visual va debajo
-        inner = CW - 76 - 170
-        tt = text_block(sc["titulo"], "bold", 70, inner, ink, brand, 2, align="left", highlight=pal[3])
-        bd = text_block(sc["texto"], "regular", 42, inner, mix(ink, pal[0], 0.15), brand, 4, align="left") if sc.get("texto") else None
-        h = max(220, 44 + tt.height + (bd.height + 16 if bd else 0) + 40)
-        img, gm, pad = glass_card(CW, h, 0, brand)
-        num = Image.new("RGBA", (150, 150), (0, 0, 0, 0))
-        if sc.get("numero") is not None:
-            nb, nbp = neu(130, 130, brand["_acc"], brand, f"{int(sc['numero']):02d}", font("redonda", 66, brand),
-                          color=c["tinta"], radius=40)
-            img.alpha_composite(nb, (pad + 30 - nbp, pad + 40 - nbp))
-        img.alpha_composite(tt, (pad + 190, pad + 40))
-        if bd:
-            img.alpha_composite(bd, (pad + 190, pad + 40 + tt.height + 16))
-        layers.append(glass_layer(img, gm, pad, X0, 360, 0.0, depth=1.0))
-        sc["_bottom"] = 360 + h
-
     elif tipo in ("punto", "paso"):
-        # bento: [número][icono] arriba, tarjeta grande con el contenido debajo
-        top, row = 360, 240
-        rects = bento_layout([(1, 1), (1, 1), (2, 1)], X0, top, CW, row)
-        # celda número
-        x, y, w, h = rects[0]
-        img, gm, pad = glass_card(w, h, 4, brand)
-        lay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        dd = ImageDraw.Draw(lay)
-        dd.text((38, 40), sc.get("etiqueta", "CONSEJO").upper(), font=font("bold", 30, brand), fill=pal[1])
-        if sc.get("numero") is not None:
-            dd.text((34, h - 20), f"{int(sc['numero']):02d}", font=font("redonda", 150, brand), fill=brand["_acc"], anchor="ls")
-        img.alpha_composite(lay, (pad, pad))
-        layers.append(glass_layer(img, gm, pad, x, y, 0.0, depth=0.7))
-        # celda icono (neumórfica dentro de cristal)
-        x, y, w, h = rects[1]
-        img, gm, pad = glass_card(w, h, "a", brand)  # celda de color (acento de la escena)
-        ic = icon(sc.get("icono", "diente"), 120, (255, 255, 255, 255), c["tinta"] + (255,))
-        b, bp = neu(170, 170, darken(brand["_acc"], 0.12), brand, radius=56, content=ic)
-        img.alpha_composite(b, (pad + (w - 170) // 2 - bp, pad + (h - 170) // 2 - bp))
-        layers.append(glass_layer(img, gm, pad, x, y, 0.15, depth=1.3))
-        # tarjeta principal (alto según contenido)
-        x, y, w, _ = rects[2]
-        inner = w - 76
-        tt = text_block(sc["titulo"], "bold", 76, inner, ink, brand, 3, align="left", highlight=pal[3])
-        bd = text_block(sc["texto"], "regular", 48, inner, mix(ink, pal[0], 0.15), brand, 6, align="left") if sc.get("texto") else None
-        h = 50 + tt.height + (bd.height + 24 if bd else 0) + 40
-        img, gm, pad = glass_card(w, h, 0, brand)
-        img.alpha_composite(tt, (pad + 38, pad + 44))
-        if bd:
-            img.alpha_composite(bd, (pad + 38, pad + 44 + tt.height + 24))
-        layers.append(glass_layer(img, gm, pad, x, y, 0.3, depth=1.0))
+        tl_, y = editorial_title(sc["titulo"], brand, 330, numero=sc.get("numero"), etiqueta=sc.get("etiqueta"))
+        layers += tl_
+        y += 24
+        if sc.get("texto"):
+            has_icon = not sc.get("visual")
+            inner = CW - 76 - (190 if has_icon else 0)
+            bd = text_block(sc["texto"], "regular", 46, inner, mix(ink, pal[0], 0.15), brand, 5, align="left")
+            h = max(170 if not has_icon else 220, bd.height + 80)
+            img, gm, pad = glass_card(CW, h, 0, brand)
+            img.alpha_composite(bd, (pad + 38, pad + (h - bd.height) // 2))
+            if has_icon:  # icono neumórfico en la celda
+                ic = icon(sc.get("icono", "diente"), 100, (255, 255, 255, 255), c["tinta"] + (255,))
+                nb, nbp = neu(150, 150, brand["_acc"], brand, radius=48, content=ic)
+                img.alpha_composite(nb, (pad + CW - 190 - nbp, pad + (h - 150) // 2 - nbp))
+            layers.append(glass_layer(img, gm, pad, X0, y, 0.45, depth=1.0))
+            y += h
+        sc["_bottom"] = y
 
     elif tipo == "dato":
         cells = [{"cifra": sc["cifra"], "ancho": 2, "alto": 1, "tono": 3},
@@ -915,9 +934,9 @@ def build_scene(sc, brand, idx, total):
     elif tipo == "lista":
         y = 350
         if sc.get("titulo"):
-            t = text_block(sc["titulo"], "bold", 64, CW, txt, brand, 2, highlight=brand["_acc"])
-            layers.append(Layer(t, X0, y, 0.0, depth=1.2))
-            y += t.height + 30
+            tl_, y = editorial_title(sc["titulo"], brand, 330)
+            layers += tl_
+            y += 26
         items = sc["items"][:5]
         patterns = {1: [(2, 1)], 2: [(2, 1), (2, 1)], 3: [(2, 1), (1, 1), (1, 1)],
                     4: [(2, 1), (1, 2), (1, 1), (1, 1)], 5: [(2, 1), (1, 1), (1, 1), (1, 1), (1, 1)]}
@@ -934,9 +953,9 @@ def build_scene(sc, brand, idx, total):
     elif tipo == "bento":
         y = 350
         if sc.get("titulo"):
-            t = text_block(sc["titulo"], "bold", 64, CW, txt, brand, 2, highlight=brand["_acc"])
-            layers.append(Layer(t, X0, y, 0.0, depth=1.2))
-            y += t.height + 30
+            tl_, y = editorial_title(sc["titulo"], brand, 330)
+            layers += tl_
+            y += 26
         vis = sc.get("visual") or {}
         if vis.get("posicion") == "arriba":  # el visual va justo bajo el título
             sc["_vis_rect"] = (X0, y, CW, vis.get("alto", 520))
@@ -950,9 +969,9 @@ def build_scene(sc, brand, idx, total):
         ic = icon(sc.get("icono", "sonrisa"), 120, (255, 255, 255, 255), pal[1] + (255,))
         disc, dp = neu(190, 190, darken(brand["_acc"], 0.1), brand, content=ic)
         layers.append(Layer(disc, (W - 190) / 2 - dp, 340 - dp, 0.0, dy=60, depth=1.5))
-        t = text_block(sc.get("titulo", "¿Tienes dudas?"), "bold", 84, CW, txt, brand, 3, highlight=brand["_acc"])
-        layers.append(Layer(t, X0, 560, 0.15, depth=1.1))
-        y = 590 + t.height
+        tl_, y = editorial_title(sc.get("titulo", "¿Tienes *dudas*?"), brand, 560, delay0=0.15)
+        layers += tl_
+        y += 34
         cta = sc.get("cta", brand.get("cta", "Pide tu cita"))
         f = font("bold", 48, brand)
         bw = int(f.getlength(cta)) + 130

@@ -125,7 +125,8 @@ class Visual:
 
         if self.tipo == "premio":
             self.medal = self._medal(spec.get("texto", "Nº1"))
-            self.medal = self.medal.resize((int(self.medal.width * 0.72), int(self.medal.height * 0.72)), Image.LANCZOS)
+            k = min(0.72, (h * 0.62) / self.medal.height)
+            self.medal = self.medal.resize((int(self.medal.width * k), int(self.medal.height * k)), Image.LANCZOS)
             self.tag = None
             if spec.get("etiqueta"):
                 f = helpers["font"]("redonda", 40, brand)
@@ -260,16 +261,18 @@ class Visual:
         done = sec >= self.hasta
         col = self.acc[2] if done else self.acc[0]
         txt = f"{sec // 60:02d}:{sec % 60:02d}"
-        d.text((40 + pw / 2, 40 + ph * 0.42), txt, font=self.mono, fill=col, anchor="mm")
+        mono = self.mono.font_variant(size=int(min(150, ph * 0.5)))
+        d.text((40 + pw / 2, 40 + ph * 0.52), txt, font=mono, fill=col, anchor="mm")
         # barra de progreso
-        bx0, bx1, by = 40 + 50, 40 + pw - 50, 40 + ph - 62
+        bx0, bx1, by = 40 + 50, 40 + pw - 50, 40 + ph - max(30, ph * 0.16)
         d.rounded_rectangle([bx0, by, bx1, by + 18], 9, fill=(255, 255, 255, 40))
         d.rounded_rectangle([bx0, by, bx0 + max(18, (bx1 - bx0) * sec / self.hasta), by + 18], 9, fill=col)
         lab = self.spec.get("texto")
         if lab:
-            d.text((40 + 50, 40 + 34), lab.upper(), font=self.lab_f, fill=(255, 255, 255, 170), anchor="lm")
+            lf = self.lab_f.font_variant(size=int(min(34, ph * 0.13)))
+            d.text((40 + 40, 40 + ph * 0.14), lab.upper(), font=lf, fill=(255, 255, 255, 170), anchor="lm")
         if done:  # check verde al llegar
-            cx_, cy_ = 40 + pw - 70, 40 + 60
+            cx_, cy_ = 40 + pw - 60, 40 + ph * 0.16
             d.ellipse([cx_ - 32, cy_ - 32, cx_ + 32, cy_ + 32], fill=col)
             d.line([(cx_ - 14, cy_), (cx_ - 3, cy_ + 12), (cx_ + 16, cy_ - 12)], fill=ink, width=8, joint="curve")
         _paste(fr, _fade(_scaled(panel, 0.85 + 0.15 * s), min(1.0, t / 0.2) * alpha), self.cx, self.cy)
@@ -283,10 +286,10 @@ class Visual:
         _paste(fr, im, bx, self.cy + 4 * math.sin(t * 2))
         if self.tag is not None and t > 0.35:  # etiqueta con el nombre del ganador
             tg = _fade(_scaled(self.tag, _ease_back((t - 0.35) / 0.4, 2.2)), alpha)
-            _paste(fr, tg, self.cx + 150, self.cy + self.rect[3] * 0.22)
+            _paste(fr, tg, self.cx + 150, self.rect[1] + self.rect[3] - tg.height / 2 + 6)
         tm = t - 0.7
         if tm > 0:
-            mx, my = self.cx + 150, self.cy - self.rect[3] * 0.12
+            mx, my = self.cx + 150, self.rect[1] + self.medal.height / 2 - 10
             m = _fade(_scaled(self.medal, _ease_back(tm / 0.45, 2.6) * 0.95), alpha)
             _paste(fr, m, mx, my)
             if tm < 2.5:  # confeti que sale de la medalla

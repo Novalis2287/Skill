@@ -136,6 +136,8 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   `"resaltado": true`) y `"etiqueta"` (Space Mono sobre barra de color). Cada línea entra
   desenfocada y se enfoca justo cuando el doctor dice su `"palabra"`. Con este estilo, las
   pegatinas de producto van a la derecha del doctor (p. ej. `cx` 740 y 930, `cy` 900).
+  El mismo estilo se aplica automáticamente a los títulos de todas las escenas: `"N. Texto *clave*"`
+  genera la etiqueta «CONSEJO N», la línea condensada y la palabra clave en letra ancha.
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
   izquierda a derecha a lo largo del vídeo.
 
