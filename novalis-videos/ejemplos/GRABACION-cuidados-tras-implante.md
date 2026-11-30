@@ -1,42 +1,37 @@
-# Guion de grabación — «5 cuidados tras colocarte un implante»
+# Guion de grabación — «5 consejos para cicatrizar tras un implante»
 
-**Presenta:** Dr. Martín Aguirre · **Duración aprox.:** 55 s · **7 audios**
+**Presenta:** Dr. Martín Aguirre · **Duración aprox.:** 75 s · **7 audios**
 
 ## Cómo grabar
 
-- Usa la app de notas de voz del móvil, en una habitación pequeña y sin eco (con cortinas,
-  un armario con ropa o el coche aparcado). Sujeta el móvil a 15–20 cm de la boca, un poco de lado.
-- Graba **un audio por bloque** y llámalo como se indica (`voz1`, `voz2`…). Vale cualquier
-  formato: .m4a, .mp3, .wav…
+- Usa la app de notas de voz del móvil en una habitación pequeña y sin eco. Móvil a 15–20 cm de la boca, un poco de lado.
+- Graba **un audio por bloque** y llámalo como se indica (`voz1`, `voz2`…). Vale .m4a, .mp3, .wav…
 - Deja **medio segundo de silencio** al principio y al final de cada audio.
-- Habla como en consulta: tranquilo, sonriendo y a ritmo natural. Si te equivocas, repite el
-  bloque entero.
-- Lee las cifras tal como están escritas («diez minutos», no «10 min»).
+- Habla como en consulta: tranquilo, sonriendo, a ritmo natural. Si te equivocas, repite el bloque entero.
 
 ---
 
-### voz1 — Portada (≈ 7 s)
-> Soy el doctor Martín Aguirre. Si te acaban de poner un implante, estos cinco cuidados te ayudan a cicatrizar mejor.
+### voz1 — Presentación
+> Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a dar cinco consejos para mejorar la cicatrización después de colocarte un implante dental. Quédate hasta el final porque el último es el más importante.
 
-### voz2 — Frío, no calor (≈ 6 s)
-> Uno. Aplica frío por fuera de la mejilla, diez minutos sí y diez no, durante las primeras horas.
+### voz2 — Aplica hielo
+> Uno. Aplica hielo. Durante las primeras 24 horas, aplica frío externo en intervalos de 15 minutos para reducir la inflamación, protegiendo la piel.
 
-### voz3 — Dieta blanda (≈ 7 s)
-> Dos. Come blando y templado: purés, cremas o yogures. Evita lo caliente y no mastiques por esa zona.
+### voz3 — Cuida tu alimentación
+> Dos. Cuida tu alimentación. Consume alimentos blandos y templados y evita masticar sobre la zona intervenida.
 
-### voz4 — Higiene suave (≈ 8 s)
-> Tres. Cepilla el resto de la boca con normalidad, con suavidad junto al implante, y sigue las pautas de enjuague que te indique tu dentista.
+### voz4 — Utiliza enjuagues
+> Tres. Utiliza enjuagues. A partir de las primeras 24 horas, puedes realizar enjuagues suaves con clorhexidina, bajo indicación de tu dentista, o con agua tibia y sal si no tienes restricciones de sal indicadas por tu médico.
 
-### voz5 — Mito del tabaco (≈ 8 s)
-> Cuatro. Mito: si no duele, puedo fumar. Realidad: el tabaco retrasa la cicatrización y aumenta el riesgo de fracaso del implante.
+### voz5 — Evita los esfuerzos físicos
+> Cuatro. Evita los esfuerzos físicos. Durante las primeras 48 horas, descansa y evita realizar ejercicio intenso.
 
-### voz6 — Cuándo consultar (≈ 9 s)
-> Y cinco. Consulta a tu dentista si tienes un sangrado que no cede, fiebre o hinchazón que aumenta pasados tres días, o dolor que no mejora con la medicación.
+### voz6 — No fumes (el más importante)
+> Y el más importante: no fumes. El tabaco reduce el aporte de oxígeno a los tejidos, dificulta la cicatrización y aumenta el riesgo de fracaso del implante.
 
-### voz7 — Cierre (≈ 6 s)
-> Guarda este vídeo, compártelo con quien lo necesite y síguenos para más consejos de salud dental.
+### voz7 — Cierre
+> Recuerda que el éxito de un implante no solo depende de la cirugía, sino también de cómo te cuides después de ella.
 
 ---
 
-**Al terminar:** envía los 7 audios. Se colocan junto al guion (`ejemplos/`) y se vuelve a
-generar el vídeo. Cada escena dura lo mismo que su audio y los subtítulos se sincronizan solos.
+**Al terminar:** envía los 7 audios. Se colocan junto al guion (`ejemplos/`) y se vuelve a generar el vídeo; cada escena dura lo que su audio y los subtítulos se ajustan solos.

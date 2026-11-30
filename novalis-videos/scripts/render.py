@@ -548,13 +548,14 @@ def cell_content(cell, w, h, tone, brand, measure=False):
     lay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     padx, y = 38, 34
     inner = w - padx * 2
+    tall = cell.get("alto", 1) >= 2  # celda alta: icono grande arriba y título enorme
     if cell.get("icono"):
-        isz = 96 if w >= 600 else 60
+        isz = 96 if (w >= 600 or tall) else 60
         icol = (255, 255, 255) if tone <= 1 else pal[0]
         ibase = pal[3] if tone <= 1 else darken(pal[tone], 0.25)
         ic = icon(cell["icono"], int(isz * 0.62), icol + (255,), lighten(ibase, 0.55) + (255,))
         b, bp = neu(isz, isz, ibase, brand, radius=isz // 3, content=ic)
-        if w < 600:  # celda estrecha: icono en la esquina
+        if w < 600 and not tall:  # celda estrecha: icono en la esquina
             lay.alpha_composite(b, (w - isz - 26 - bp, 26 - bp))
             inner -= isz + 10
         else:
@@ -567,7 +568,10 @@ def cell_content(cell, w, h, tone, brand, measure=False):
         lay.alpha_composite(lay_t, (0, y - 10))
         y += f.size + 10
     if cell.get("titulo"):
-        size = 70 if w > 600 else 50
+        size = 70 if w > 600 else (84 if tall else 50)
+        if tall:  # que la palabra más larga quepa en una línea
+            while size > 50 and max(font("bold", size, brand).getlength(wd) for wd in cell["titulo"].replace("*", "").split()) > inner:
+                size -= 4
         t = text_block(cell["titulo"], "bold", size, inner, ink, brand, 3, align="left", highlight=hl)
         lay.alpha_composite(t, (padx, y))
         y += t.height + 12

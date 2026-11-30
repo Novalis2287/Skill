@@ -1,90 +1,126 @@
 {
-  "titulo": "5 cuidados tras colocarte un implante",
-  "publico": "Público general: personas que se van a poner o se acaban de poner un implante",
-  "objetivo": "Explicar los cuidados de las primeras 72 h y cuándo consultar al dentista",
+  "titulo": "5 consejos para cicatrizar tras un implante",
+  "publico": "Público general: personas que se van a poner o se acaban de poner un implante dental",
+  "objetivo": "Mejorar la cicatrización tras la cirugía de implantes; destacar el tabaco como factor clave",
   "escenas": [
     {
       "tipo": "portada",
-      "titulo": "5 cuidados tras tu *implante*",
-      "locucion": "Soy el doctor Martín Aguirre. Si te acaban de poner un implante, estos cinco cuidados te ayudan a cicatrizar mejor.",
-      "audio": "voz1.m4a",
+      "titulo": "5 consejos para cicatrizar tu *implante*",
       "titulo_partes": [
         {
           "texto": "5",
           "tam": "xl"
         },
         {
-          "texto": "cuidados",
+          "texto": "consejos",
           "tam": "l"
         },
         {
-          "texto": "clave tras tu",
+          "texto": "para cicatrizar",
           "tam": "s"
         },
         {
-          "texto": "implante",
+          "texto": "tu implante",
           "tam": "l",
           "resaltado": true
         }
-      ]
+      ],
+      "locucion": "Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a dar cinco consejos para mejorar la cicatrización después de colocarte un implante dental. Quédate hasta el final porque el último es el más importante.",
+      "audio": "voz1.m4a"
     },
     {
       "tipo": "punto",
       "numero": 1,
-      "icono": "alerta",
-      "titulo": "Frío, no *calor*",
-      "texto": "Aplica frío por fuera de la mejilla, 10 minutos sí y 10 no, durante las primeras horas.",
-      "locucion": "Uno. Aplica frío por fuera de la mejilla, diez minutos sí y diez no, durante las primeras horas.",
+      "icono": "reloj",
+      "titulo": "Aplica *hielo*",
+      "texto": "Frío externo durante las primeras 24 horas, en intervalos de 15 minutos y protegiendo la piel.",
+      "locucion": "Uno. Aplica hielo. Durante las primeras 24 horas, aplica frío externo en intervalos de 15 minutos para reducir la inflamación, protegiendo la piel.",
       "audio": "voz2.m4a"
     },
     {
       "tipo": "punto",
       "numero": 2,
       "icono": "comida",
-      "titulo": "Dieta *blanda* y templada",
-      "texto": "Purés, cremas y yogures. Evita lo caliente, lo duro y masticar por esa zona.",
-      "locucion": "Dos. Come blando y templado: purés, cremas o yogures. Evita lo caliente y no mastiques por esa zona.",
+      "titulo": "Cuida tu *alimentación*",
+      "texto": "Alimentos blandos y templados. Evita masticar sobre la zona intervenida.",
+      "locucion": "Dos. Cuida tu alimentación. Consume alimentos blandos y templados y evita masticar sobre la zona intervenida.",
       "audio": "voz3.m4a"
     },
     {
-      "tipo": "punto",
-      "numero": 3,
-      "icono": "cepillo",
-      "titulo": "Higiene *suave*",
-      "texto": "Cepilla el resto de la boca con normalidad y sigue las pautas de enjuague de tu dentista.",
-      "locucion": "Tres. Cepilla el resto de la boca con normalidad, con suavidad junto al implante, y sigue las pautas de enjuague que te indique tu dentista.",
+      "tipo": "bento",
+      "titulo": "3. Utiliza *enjuagues*",
+      "ritmo": 2.6,
+      "celdas": [
+        {
+          "cifra": "24 h",
+          "texto": "Empieza tras las primeras 24 horas",
+          "ancho": 2,
+          "alto": 1,
+          "tono": 3
+        },
+        {
+          "titulo": "Clorhexidina",
+          "texto": "Si te la indica tu dentista",
+          "tono": 0
+        },
+        {
+          "titulo": "Agua y sal",
+          "texto": "Tibia, si tu médico no te restringe la sal",
+          "tono": 2
+        }
+      ],
+      "locucion": "Tres. Utiliza enjuagues. A partir de las primeras 24 horas, puedes realizar enjuagues suaves con clorhexidina, bajo indicación de tu dentista, o con agua tibia y sal si no tienes restricciones de sal indicadas por tu médico.",
       "audio": "voz4.m4a"
     },
     {
-      "tipo": "mito",
-      "mito": "Si no duele, puedo fumar con normalidad.",
-      "realidad": "El tabaco *retrasa la cicatrización* y aumenta el riesgo de fracaso del implante.",
-      "locucion": "Cuatro. Mito: si no duele, puedo fumar. Realidad: el tabaco retrasa la cicatrización y aumenta el riesgo de fracaso del implante.",
+      "tipo": "punto",
+      "numero": 4,
+      "icono": "calendario",
+      "titulo": "Evita los *esfuerzos*",
+      "texto": "Durante las primeras 48 horas, descansa y evita el ejercicio intenso.",
+      "locucion": "Cuatro. Evita los esfuerzos físicos. Durante las primeras 48 horas, descansa y evita realizar ejercicio intenso.",
       "audio": "voz5.m4a"
     },
     {
-      "tipo": "lista",
-      "titulo": "5. Consulta a tu dentista si notas…",
-      "icono_items": "alerta",
-      "items": [
-        "Sangrado que no cede con presión",
-        "Fiebre o hinchazón que aumenta tras 72 h",
-        "Dolor que no mejora con la medicación pautada"
+      "tipo": "bento",
+      "titulo": "5. El más *importante*",
+      "ritmo": 1.6,
+      "celdas": [
+        {
+          "titulo": "No *fumes*",
+          "icono": "alerta",
+          "ancho": 1,
+          "alto": 2,
+          "tono": 4
+        },
+        {
+          "texto": "Menos oxígeno en los tejidos",
+          "tono": 0
+        },
+        {
+          "texto": "Peor cicatrización",
+          "tono": 1
+        },
+        {
+          "texto": "Más riesgo de fracaso del implante",
+          "ancho": 2,
+          "tono": 2
+        }
       ],
-      "locucion": "Y cinco. Consulta a tu dentista si tienes un sangrado que no cede, fiebre o hinchazón que aumenta pasados tres días, o dolor que no mejora con la medicación.",
+      "locucion": "Y el más importante: no fumes. El tabaco reduce el aporte de oxígeno a los tejidos, dificulta la cicatrización y aumenta el riesgo de fracaso del implante.",
       "audio": "voz6.m4a"
     },
     {
       "tipo": "cierre",
       "icono": "sonrisa",
-      "titulo": "Guárdalo para *cuando lo necesites*",
+      "titulo": "El éxito también depende de *cómo te cuides*",
       "cta": "Síguenos para más consejos",
-      "locucion": "Guarda este vídeo, compártelo con quien lo necesite y síguenos para más consejos de salud dental.",
+      "locucion": "Recuerda que el éxito de un implante no solo depende de la cirugía, sino también de cómo te cuides después de ella.",
       "audio": "voz7.m4a"
     }
   ],
   "publicacion": {
-    "texto": "¿Te van a poner un implante o te lo acaban de poner? 🦷 El Dr. Martín Aguirre te explica los 5 cuidados clave de las primeras 72 horas. Guárdalo y compártelo con quien lo necesite.",
+    "texto": "¿Te vas a poner un implante dental o te lo acaban de poner? 🦷 El Dr. Martín Aguirre te da 5 consejos para mejorar la cicatrización… y el último es el más importante. Guárdalo y compártelo con quien lo necesite.",
     "hashtags": [
       "#implantesdentales",
       "#implantologia",
