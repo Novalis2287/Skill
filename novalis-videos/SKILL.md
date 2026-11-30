@@ -94,14 +94,15 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   con tinte translúcido, reflejo y borde de luz.
 - **Neumorfismo**: botones, etiquetas, números e iconos con sombra clara arriba-izquierda y
   oscura abajo-derecha.
-- **Apertura documental** (portada): retrato vertical grande del doctor en el lateral derecho
-  (`presentador.retrato` en `marca.json`) con zoom lento tipo Ken Burns, rótulo con nombre y
-  cargo en cristal oscuro, viñeta y grano de película; títulos grandes apilados de arriba
-  abajo en el lateral izquierdo (cada línea de `titulo_partes` se ajusta al ancho de la
-  columna; usa palabras cortas por línea, p. ej. "5" / "cuidados" / "clave tras tu" /
-  "implante"). Todo entra con parallax, sin giros. Al acabar la presentación el retrato se
-  encoge hasta la miniatura circular fija abajo a la izquierda y los efectos se desvanecen. Las capas derivan suavemente
-  según su profundidad y el fondo (degradado limpio, sin círculos) se desplaza despacio.
+- **Apertura documental** (portada): silueta recortada del doctor, sin fondo, grande en el
+  lateral izquierdo (`presentador.silueta` en `marca.json`, PNG transparente) sobre un disco
+  azul degradado con un aro fino; sube desde abajo con zoom lento (Ken Burns) y se funde con el
+  fondo por abajo y por la derecha. Títulos grandes apilados de arriba abajo en el lateral
+  derecho (cada línea de `titulo_partes` se ajusta al ancho de la columna: usa palabras cortas,
+  p. ej. "5" / "cuidados" / "clave tras tu" / "implante"). Subtítulos en bocadillo junto al
+  doctor, rótulo con nombre y cargo abajo a la izquierda, viñeta y grano de película. Todo
+  entra con parallax, sin giros. Al acabar la presentación la silueta baja y se desvanece y
+  aparece la miniatura circular fija.
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
   izquierda a derecha a lo largo del vídeo.
 

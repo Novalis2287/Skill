@@ -28,15 +28,17 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1080, 1920
 AV = 370          # diámetro de la miniatura del presentador
 AV_X = 50         # margen izquierdo de la miniatura
 # apertura documental: retrato grande en un lateral + títulos apilados en el otro
-DOC_X, DOC_Y, DOC_W, DOC_H = 560, 360, 470, 860   # retrato (lado derecho)
-DOC_COL_X, DOC_COL_W = 60, 480                     # columna de títulos (lado izquierdo)
-DOC_CAP_Y = 1430                                   # subtítulos durante la apertura
+DOC_Y, DOC_H = 360, 640                            # zona vertical de los títulos
+DOC_COL_X, DOC_COL_W = 570, 460                    # columna de títulos (lado derecho)
+SIL_H, SIL_X = 1200, -170                          # silueta recortada del doctor (lado izquierdo)
+DISC_C, DISC_R = (270, 1000), 400                  # disco de color detrás del doctor
+DOC_CAP_X, DOC_CAP_Y = 560, 1190                   # bocadillo de subtítulos en la apertura
 FPS = 30
 SKILL_DIR = Path(__file__).resolve().parent.parent
 
@@ -626,7 +628,7 @@ def build_scene(sc, brand, idx, total):
             t = t.crop((0, bb[1], t.width, bb[3]))  # sin aire vertical: bloque compacto
             blocks.append((t, bold))
         total_h = sum(t.height for t, _ in blocks)
-        gap = max(14, min(120, (DOC_H - total_h) / max(1, len(blocks) - 1)))
+        gap = max(10, min(40, (DOC_H - total_h) / max(1, len(blocks) - 1)))
         y = DOC_Y + max(0, (DOC_H - total_h - gap * (len(blocks) - 1)) / 2)
         for i, (t, bold) in enumerate(blocks):
             nt, npad = neu_text(t, bg_color_at(brand, y + t.height / 2), depth=1.0 if bold else 0.5)
@@ -752,14 +754,15 @@ def build_scene(sc, brand, idx, total):
     return layers
 
 
-def caption_layers(chunks, brand, bubble=None):
+def caption_layers(chunks, brand, bubble=None, max_w=None):
     """Pre-renderiza cada fragmento de subtítulo como una 'píldora'."""
     colors = {k: hex2rgb(v) for k, v in brand["colores"].items()}
     out = []
     if bubble is None:
         bubble = brand.get("_avatar") is not None
     f = font("bold", 46 if bubble else 58, brand)
-    max_w = (W - CAP_X_AV - 70 - 100) if bubble else (W - 260)
+    if max_w is None:
+        max_w = (W - CAP_X_AV - 70 - 100) if bubble else (W - 260)
     tail = 22 if bubble else 0
     for text, t0, t1 in chunks:
         lines = wrap(text, f, max_w)
@@ -938,8 +941,8 @@ def load_brand(path):
     pres = brand.get("presentador") or {}
     if pres.get("foto") and (Path(path).parent / pres["foto"]).exists():
         brand["_avatar"] = make_avatar(Path(path).parent / pres["foto"], brand)
-        rp = Path(path).parent / (pres.get("retrato") or pres["foto"])
-        brand["_retrato"] = Image.open(rp).convert("RGB")
+        sp = Path(path).parent / (pres.get("silueta") or "")
+        brand["_silueta"] = Image.open(sp).convert("RGBA") if pres.get("silueta") and sp.exists() else None
     return brand
 
 
@@ -1033,7 +1036,7 @@ def main():
         big = i == 0 and brand.get("_avatar") is not None and tl["sc"].get("tipo") == "portada"
         tl["big"] = big
         tl["caps"] = caption_layers([(c, a - tl["start"], b - tl["start"]) for c, a, b in tl["chunks"]], brand,
-                                    bubble=False if big else None)
+                                    bubble=True if big else None, max_w=(W - DOC_CAP_X - 50 - 100) if big else None)
 
     if intro_img is not None:
         lw = 1000
@@ -1058,18 +1061,30 @@ def main():
     doc = None
     if brand.get("_avatar") is not None:
         doc = {}
-        mask = Image.new("L", (DOC_W, DOC_H), 0)
-        ImageDraw.Draw(mask).rounded_rectangle([0, 0, DOC_W - 1, DOC_H - 1], 40, fill=255)
-        doc["mask"] = mask
-        frame = Image.new("RGBA", (DOC_W, DOC_H), (0, 0, 0, 0))
-        ImageDraw.Draw(frame).rounded_rectangle([0, 0, DOC_W - 1, DOC_H - 1], 40, outline=(255, 255, 255, 235), width=7)
-        doc["frame"] = frame
-        spad = 100  # solo sombra (sin cuerpo negro)
-        sm = Image.new("L", (DOC_W + spad * 2, DOC_H + spad * 2), 0)
-        ImageDraw.Draw(sm).rounded_rectangle([spad, spad + 26, spad + DOC_W, spad + DOC_H + 26], 40, fill=95)
-        sh = Image.new("RGBA", sm.size, (0, 0, 0, 0))
-        sh.putalpha(sm.filter(ImageFilter.GaussianBlur(34)))
-        doc["shadow"], doc["spad"] = sh, spad
+        pal_ = paleta(brand)
+        sil = brand.get("_silueta")
+        if sil is not None:
+            sc_ = SIL_H / sil.height
+            sil = sil.resize((int(sil.width * sc_), SIL_H), Image.LANCZOS)
+            fw = 340  # borde derecho de la foto: se funde con el fondo (curva suave)
+            fade = Image.linear_gradient("L").rotate(90, expand=True).resize((fw, SIL_H))
+            fade = fade.point(lambda v: int(255 * (1 - (v / 255) ** 2.2)))  # opaco a la izquierda
+            m_ = Image.new("L", sil.size, 255)
+            m_.paste(fade, (sil.width - fw, 0))
+            sil.putalpha(ImageChops.multiply(sil.getchannel("A"), m_))
+            doc["sil"] = sil
+        # disco degradado + aro fino detrás del doctor
+        R = DISC_R
+        dsz = R * 2 + 200
+        disc = Image.new("RGBA", (dsz, dsz), (0, 0, 0, 0))
+        gm_ = Image.radial_gradient("L").resize((R * 2, R * 2))
+        body = Image.composite(Image.new("RGBA", (R * 2, R * 2), pal_[3] + (255,)),
+                               Image.new("RGBA", (R * 2, R * 2), pal_[1] + (255,)), gm_)
+        dm = Image.new("L", (R * 2, R * 2), 0)
+        ImageDraw.Draw(dm).ellipse([0, 0, R * 2 - 1, R * 2 - 1], fill=235)
+        disc.paste(body, (100, 100), dm)
+        ImageDraw.Draw(disc).ellipse([30, 30, dsz - 31, dsz - 31], outline=(255, 255, 255, 120), width=4)
+        doc["disc"] = disc
         # viñeta y grano de película (solo en la apertura)
         vg = Image.new("L", (W // 4, H // 4), 0)
         for yy in range(vg.height):
@@ -1100,18 +1115,31 @@ def main():
         dd.text((gpad + 56, gpad + 74), cargo, font=f2, fill=paleta(brand)[1])
         doc["lt"], doc["lt_gm"], doc["lt_pad"] = img, gm, gpad
 
-    def portrait(gt, lt, dur, w, h):
-        """Retrato con zoom lento (Ken Burns) recortado al tamaño pedido."""
-        src = brand["_retrato"]
-        asp = w / h
-        z = 1.0 - 0.10 * min(1.0, lt / max(1.0, dur))
-        ch = src.height * z
-        cw = min(src.width, ch * asp)
-        ch = cw / asp
-        fx, fy_ = 0.5, 0.32
-        x0 = max(0, min(src.width - cw, src.width * fx - cw / 2))
-        y0 = max(0, min(src.height - ch, src.height * fy_ - ch / 3))
-        return src.resize((int(w), int(h)), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+    def draw_doc_back(fr, tl, lt, gt):
+        """Apertura: disco de color y silueta del doctor (detrás de los títulos)."""
+        k = ease_out((lt - (tl["dur"] - 0.8)) / 0.8)
+        ent = ease_out((gt - 0.1) / 1.0)
+        if ent <= 0 or k >= 1:
+            return
+        alpha = ent * (1 - k)
+        # disco: crece desde el centro (plano lejano)
+        de = ease_out((gt - 0.05) / 0.9)
+        dimg = doc["disc"]
+        dsc = 0.6 + 0.4 * de
+        dimg = dimg.resize((int(dimg.width * dsc), int(dimg.height * dsc)), Image.BILINEAR)
+        dimg.putalpha(dimg.getchannel("A").point(lambda v: int(v * alpha)))
+        dy_ = int(10 * math.sin(gt * 0.9)) + int(240 * k)
+        fr.alpha_composite(dimg, (DISC_C[0] - dimg.width // 2, DISC_C[1] - dimg.height // 2 + dy_))
+        if "sil" in doc:
+            # silueta: sube desde abajo (plano cercano) con zoom lento tipo Ken Burns
+            sil = doc["sil"]
+            z = 1.0 + 0.05 * min(1.0, lt / max(1.0, tl["dur"]))
+            simg = sil.resize((int(sil.width * z), int(sil.height * z)), Image.BILINEAR)
+            if alpha < 1:
+                simg.putalpha(simg.getchannel("A").point(lambda v: int(v * alpha)))
+            sx = SIL_X - (simg.width - sil.width) // 2
+            sy = H + 40 - simg.height + int(260 * (1 - ent)) + int(420 * k)
+            fr.alpha_composite(simg, (sx, sy)) if sy >= 0 else fr.paste(simg, (sx, sy), simg)
 
     def frost(fr, x, y, gm):
         """Glassmorphism: desenfoca lo que hay detrás de la tarjeta."""
@@ -1145,6 +1173,8 @@ def main():
         lw = logo_pill.width - 2 * logo_pad
         cx = 90 + lw / 2 + frac * (W - 180 - lw)
         fr.alpha_composite(logo_pill, (int(cx - logo_pill.width / 2), 178 - logo_pad))
+        if tl.get("big") and doc is not None:
+            draw_doc_back(fr, tl, lt, gt)
         for L in tl["layers"]:
             im, x, y, gm = L.frame_img(lt)
             if im is None:
@@ -1172,26 +1202,8 @@ def main():
             if tl.get("big"):
                 k = ease_out((lt - (tl["dur"] - 0.8)) / 0.8)
             if k < 1:
-                ent = ease_out((gt - 0.1) / 1.0)  # entrada con parallax desde la derecha
+                ent = ease_out((gt - 0.1) / 1.0)  # entrada con parallax
                 if ent > 0:
-                    w_ = DOC_W + (AV - DOC_W) * k
-                    h_ = DOC_H + (AV - DOC_H) * k
-                    cx_ = DOC_X + DOC_W / 2 + (AV_X + AV / 2 - DOC_X - DOC_W / 2) * k + 220 * (1 - ent)
-                    cy_ = DOC_Y + DOC_H / 2 + (cy - DOC_Y - DOC_H / 2) * k
-                    x_, y_ = int(cx_ - w_ / 2), int(cy_ - h_ / 2)
-                    alpha = ent * (1 - k)
-                    rad = int(40 + (AV / 2 - 40) * k)
-                    ph = portrait(gt, lt, tl["dur"], w_, h_).convert("RGBA")
-                    m = Image.new("L", ph.size, 0)
-                    ImageDraw.Draw(m).rounded_rectangle([0, 0, ph.width - 1, ph.height - 1], rad, fill=int(255 * alpha))
-                    shd = doc["shadow"].resize((int(doc["shadow"].width * w_ / DOC_W), int(doc["shadow"].height * h_ / DOC_H)))
-                    shd.putalpha(shd.getchannel("A").point(lambda v: int(v * alpha)))
-                    fr.alpha_composite(shd, (x_ - int(doc["spad"] * w_ / DOC_W), y_ - int(doc["spad"] * h_ / DOC_H)))
-                    fr.paste(ph, (x_, y_), m)
-                    brd = Image.new("RGBA", ph.size, (0, 0, 0, 0))
-                    ImageDraw.Draw(brd).rounded_rectangle([0, 0, ph.width - 1, ph.height - 1], rad,
-                                                          outline=(255, 255, 255, int(235 * alpha)), width=7)
-                    fr.alpha_composite(brd, (x_, y_))
                     # rótulo con el nombre: entra deslizándose desde la izquierda
                     le = ease_out((lt - 1.0) / 0.6) * (1 - k)
                     if le > 0:
@@ -1199,8 +1211,8 @@ def main():
                         if le < 1:
                             img = img.copy()
                             img.putalpha(img.getchannel("A").point(lambda v: int(v * le)))
-                        lx = DOC_X - 30 - doc["lt_pad"] - int(120 * (1 - le))
-                        ly = DOC_Y + DOC_H - 64 - doc["lt_pad"]
+                        lx = 50 - doc["lt_pad"] - int(140 * (1 - le))
+                        ly = 1520 - doc["lt_pad"]
                         frost(fr, lx, ly, doc["lt_gm"].point(lambda v: int(v * le)))
                         fr.alpha_composite(img, (lx, ly))
                 if k > 0:  # la miniatura circular aparece en su sitio
@@ -1235,8 +1247,8 @@ def main():
             p = pill if k >= 1 else pill.copy()
             if k < 1:
                 p.putalpha(p.getchannel("A").point(lambda v: int(v * k)))
-            if tl.get("big"):  # apertura documental: centrado bajo retrato y títulos
-                fr.alpha_composite(p, ((W - pill.width) // 2, DOC_CAP_Y - pill.height // 2 + int(12 * (1 - k))))
+            if tl.get("big"):  # apertura: bocadillo a la derecha del doctor
+                fr.alpha_composite(p, (DOC_CAP_X, DOC_CAP_Y - pill.height // 2 + int(12 * (1 - k))))
             else:
                 x = CAP_X_AV if av else (W - pill.width) // 2
                 fr.alpha_composite(p, (x, cy - pill.height // 2 + int(12 * (1 - k))))
