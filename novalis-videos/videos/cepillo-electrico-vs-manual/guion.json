@@ -1,0 +1,168 @@
+{
+  "titulo": "Cepillo eléctrico o manual",
+  "publico": "Público general",
+  "objetivo": "Explicar las diferencias entre cepillo eléctrico y manual y la recomendación del Dr. Aguirre",
+  "escenas": [
+    {
+      "tipo": "portada",
+      "titulo": "¿Qué limpia mejor: eléctrico o *manual*?",
+      "titulo_partes": [
+        {
+          "texto": "¿Qué limpia mejor?",
+          "tam": "s"
+        },
+        {
+          "texto": "eléctrico",
+          "tam": "l"
+        },
+        {
+          "texto": "o",
+          "tam": "s"
+        },
+        {
+          "texto": "manual",
+          "tam": "l",
+          "resaltado": true
+        }
+      ],
+      "locucion": "¿Qué limpia mejor tus dientes, un cepillo eléctrico o uno manual? Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a explicar las principales diferencias entre ambos. Quédate hasta el final porque te voy a contar cuál recomiendo a mis pacientes.",
+      "audio": "voz1.m4a"
+    },
+    {
+      "tipo": "bento",
+      "titulo": "1. Eliminación de *placa*",
+      "ritmo": 2.2,
+      "celdas": [
+        {
+          "titulo": "Oscilante-rotatorio",
+          "texto": "El tipo de cepillo eléctrico que destacan los estudios",
+          "icono": "cepillo",
+          "ancho": 2,
+          "tono": 3
+        },
+        {
+          "titulo": "Más placa",
+          "texto": "eliminada",
+          "tono": 0
+        },
+        {
+          "titulo": "Menos",
+          "texto": "inflamación de las encías",
+          "tono": 1
+        }
+      ],
+      "locucion": "Uno. Eliminación de placa bacteriana. Los estudios científicos demuestran que los cepillos eléctricos, especialmente los oscilantes-rotatorios, pueden eliminar más placa bacteriana y reducir la inflamación de las encías.",
+      "audio": "voz2.m4a"
+    },
+    {
+      "tipo": "bento",
+      "titulo": "2. Técnica de *cepillado*",
+      "ritmo": 2.4,
+      "celdas": [
+        {
+          "titulo": "Manual",
+          "texto": "Requiere más habilidad",
+          "icono": "cepillo",
+          "ancho": 1,
+          "alto": 2,
+          "tono": 0
+        },
+        {
+          "titulo": "Eléctrico",
+          "texto": "Hace gran parte del movimiento por ti",
+          "icono": "estrella",
+          "ancho": 1,
+          "alto": 2,
+          "tono": 4
+        }
+      ],
+      "locucion": "Dos. Técnica de cepillado. El cepillo manual requiere una mayor habilidad, mientras que el eléctrico realiza gran parte del movimiento por ti.",
+      "audio": "voz3.m4a"
+    },
+    {
+      "tipo": "punto",
+      "numero": 3,
+      "icono": "alerta",
+      "titulo": "Control de la *presión*",
+      "texto": "Muchos eléctricos tienen un sensor que te avisa si aprietas demasiado sobre dientes y encías.",
+      "locucion": "Tres. Control de la presión. Muchos cepillos eléctricos incorporan un sensor que te avisa cuando estás ejerciendo demasiada presión sobre tus dientes y encías.",
+      "audio": "voz4.m4a"
+    },
+    {
+      "tipo": "bento",
+      "titulo": "4. Tiempo de *cepillado*",
+      "ritmo": 2.0,
+      "celdas": [
+        {
+          "cifra": "2 min",
+          "texto": "Es el tiempo de cepillado recomendado",
+          "ancho": 2,
+          "tono": 3
+        },
+        {
+          "titulo": "Temporizador",
+          "texto": "En muchos eléctricos, para cumplirlos",
+          "icono": "reloj",
+          "ancho": 2,
+          "tono": 0
+        }
+      ],
+      "locucion": "Cuatro. Tiempo de cepillado. Los temporizadores incorporados en muchos cepillos eléctricos te ayudan a cumplir los dos minutos recomendados.",
+      "audio": "voz5.m4a"
+    },
+    {
+      "tipo": "bento",
+      "titulo": "¿Cuál *recomiendo*?",
+      "ritmo": 1.4,
+      "celdas": [
+        {
+          "titulo": "Cepillo *eléctrico*",
+          "icono": "cepillo",
+          "ancho": 2,
+          "tono": 4
+        },
+        {
+          "titulo": "Con sensor",
+          "texto": "de presión",
+          "tono": 0
+        },
+        {
+          "titulo": "Cerdas",
+          "texto": "suaves",
+          "tono": 1
+        }
+      ],
+      "locucion": "¿Cuál recomiendo a mis pacientes? Personalmente, recomiendo el cepillo eléctrico con sensor de presión y cabezal de cerdas suaves.",
+      "audio": "voz6.m4a"
+    },
+    {
+      "tipo": "lista",
+      "titulo": "Pero *recuerda*…",
+      "icono_items": "check",
+      "items": [
+        "Úsalo correctamente",
+        "Limpia también entre tus dientes"
+      ],
+      "locucion": "Pero recuerda: el mejor cepillo no sirve de nada si no lo utilizas correctamente y no limpias también los espacios entre tus dientes.",
+      "audio": "voz7.m4a"
+    },
+    {
+      "tipo": "cierre",
+      "icono": "sonrisa",
+      "titulo": "Aprende a cuidar tu *salud oral*",
+      "cta": "Síguenos",
+      "locucion": "Síguenos para aprender a cuidar mejor tu salud oral.",
+      "audio": "voz8.m4a"
+    }
+  ],
+  "publicacion": {
+    "texto": "¿Cepillo eléctrico o manual? 🪥 El Dr. Martín Aguirre te explica las 4 diferencias clave… y cuál recomienda a sus pacientes. Guárdalo y compártelo con quien siempre pregunta qué cepillo comprar.",
+    "hashtags": [
+      "#cepilloelectrico",
+      "#higienedental",
+      "#saludoral",
+      "#dentista",
+      "#NovalisClinicaDental"
+    ]
+  }
+}

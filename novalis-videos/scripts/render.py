@@ -406,27 +406,37 @@ def bg_color_at(brand, y):
     return mix(c["fondo1"], c["fondo2"], max(0, min(1, y / H)))
 
 
-def bento_layout(spans, x0, y0, width, row_h, gap=24, cols=2):
-    """Coloca celdas (ancho, alto en unidades) en una rejilla de 2 columnas."""
-    cw = (width - gap * (cols - 1)) / cols
-    occ, rects = {}, []
+def bento_grid(spans, cols=2):
+    """Posición (fila, columna) de cada celda (ancho, alto) en una rejilla de 2 columnas."""
+    occ, pos = set(), []
     for cs, rs in spans:
         cs = min(cs, cols)
         r = 0
         while True:
-            placed = False
-            for c in range(cols - cs + 1):
-                if all((r + i, c + j) not in occ for i in range(rs) for j in range(cs)):
-                    for i in range(rs):
-                        for j in range(cs):
-                            occ[(r + i, c + j)] = 1
-                    rects.append((int(x0 + c * (cw + gap)), int(y0 + r * (row_h + gap)),
-                                  int(cs * cw + (cs - 1) * gap), int(rs * row_h + (rs - 1) * gap)))
-                    placed = True
-                    break
-            if placed:
+            c = next((c for c in range(cols - cs + 1)
+                      if all((r + i, c + j) not in occ for i in range(rs) for j in range(cs))), None)
+            if c is not None:
+                occ.update((r + i, c + j) for i in range(rs) for j in range(cs))
+                pos.append((r, c))
                 break
             r += 1
+    return pos
+
+
+def bento_layout(spans, x0, y0, width, row_h, gap=24, cols=2, row_heights=None):
+    """Rectángulos de cada celda. row_heights permite que cada fila tenga su altura."""
+    cw = (width - gap * (cols - 1)) / cols
+    pos = bento_grid(spans, cols)
+    nrows = max(r + rs for (r, _), (_, rs) in zip(pos, spans))
+    rh = list(row_heights) if row_heights else [row_h] * nrows
+    ys = [y0]
+    for r in range(nrows - 1):
+        ys.append(ys[-1] + rh[r] + gap)
+    rects = []
+    for (r, c), (cs, rs) in zip(pos, spans):
+        cs = min(cs, cols)
+        rects.append((int(x0 + c * (cw + gap)), int(ys[r]),
+                      int(cs * cw + (cs - 1) * gap), int(sum(rh[r:r + rs]) + (rs - 1) * gap)))
     return rects
 
 
@@ -555,7 +565,7 @@ def cell_content(cell, w, h, tone, brand, measure=False):
         ibase = pal[3] if tone <= 1 else darken(pal[tone], 0.25)
         ic = icon(cell["icono"], int(isz * 0.62), icol + (255,), lighten(ibase, 0.55) + (255,))
         b, bp = neu(isz, isz, ibase, brand, radius=isz // 3, content=ic)
-        if w < 600 and not tall:  # celda estrecha: icono en la esquina
+        if not tall:  # celda de una fila: icono en la esquina para ganar altura
             lay.alpha_composite(b, (w - isz - 26 - bp, 26 - bp))
             inner -= isz + 10
         else:
@@ -589,10 +599,22 @@ def bento_layers(cells, brand, x0, y0, width, row_h, delay0=0.0, step=0.18, gap=
     spans = [(c.get("ancho", 1), c.get("alto", 1)) for c in cells]
     # altura de fila mínima para que quepa el contenido de cada celda
     probe = bento_layout(spans, x0, y0, width, 100, gap)
-    for cell, (cs, rs), (_, _, w, _) in zip(cells, spans, probe):
-        _, need = cell_content(cell, w, 2000, cell.get("tono", 0), brand)
-        row_h = max(row_h, int((need - (rs - 1) * gap) / rs))
-    rects = bento_layout(spans, x0, y0, width, row_h, gap)
+    pos = bento_grid(spans)
+    nrows = max(r + rs for (r, _), (_, rs) in zip(pos, spans))
+    rh = [row_h] * nrows
+    needs = [cell_content(cell, w, 2000, cell.get("tono", 0), brand)[1]
+             for cell, (_, _, w, _) in zip(cells, probe)]
+    for (r, _), (_, rs), need in zip(pos, spans, needs):  # filas simples: su propia altura
+        if rs == 1:
+            rh[r] = max(rh[r], need)
+    for (r, _), (_, rs), need in zip(pos, spans, needs):  # celdas altas: reparte lo que falte
+        if rs > 1:
+            have = sum(rh[r:r + rs]) + (rs - 1) * gap
+            if need > have:
+                extra = (need - have) / rs
+                for i in range(r, r + rs):
+                    rh[i] += extra
+    rects = bento_layout(spans, x0, y0, width, row_h, gap, row_heights=[int(v) for v in rh])
     tones_cycle = [3, 0, 2, 4, 1]
     layers, bottom = [], y0
     for i, (cell, (x, y, w, h)) in enumerate(zip(cells, rects)):
@@ -709,7 +731,7 @@ def build_scene(sc, brand, idx, total):
             layers.append(Layer(t, X0, y, 0.0, depth=1.2))
             y += t.height + 30
         items = sc["items"][:5]
-        patterns = {1: [(2, 1)], 2: [(1, 2), (1, 2)], 3: [(2, 1), (1, 1), (1, 1)],
+        patterns = {1: [(2, 1)], 2: [(2, 1), (2, 1)], 3: [(2, 1), (1, 1), (1, 1)],
                     4: [(2, 1), (1, 2), (1, 1), (1, 1)], 5: [(2, 1), (1, 1), (1, 1), (1, 1), (1, 1)]}
         spans = patterns[len(items)]
         ic = sc.get("icono_items", "check")
