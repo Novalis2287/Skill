@@ -101,7 +101,11 @@
       "visual": {
         "tipo": "sticker",
         "archivo": "mano-cepillo.png",
-        "retardo": 0.4
+        "retardo": 0.4,
+        "x": 0.27,
+        "y": 0.56,
+        "alto_img": 440,
+        "giro": 10
       }
     },
     {

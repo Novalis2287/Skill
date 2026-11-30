@@ -65,7 +65,8 @@ class Visual:
         self.tipo = spec["tipo"]
         self.t0 = spec.get("retardo", 0.35)
         x, y, w, h = rect
-        self.cx, self.cy = x + w / 2, y + h / 2
+        self.cx = x + w * spec.get("x", 0.5)   # posición horizontal relativa (0 = izquierda, 1 = derecha)
+        self.cy = y + h * spec.get("y", 0.5)
         acc = [helpers["hex2rgb"](c) for c in brand.get("acentos", ["#FFC145", "#FF7A6B", "#3FD9B5", "#B9A5FF"])]
         self.acc = acc
         sticker = helpers["sticker"]

@@ -7,5 +7,5 @@
   la web de un fabricante, confirmar que se puede usar en redes.
 - `placa-comparativa.jpg`: imagen aportada por la clínica (comparativa manual vs. eléctrico).
   Si procede de material de un fabricante, confirmar que se puede usar en redes.
-- `mano-cepillo.png` (pendiente): «Applying toothpaste to a toothbrush closeup», Shixart1985,
-  Wikimedia Commons, CC BY 2.0. Citar en el post cuando se incluya.
+- `mano-cepillo.png`: foto aportada por la clínica (mano con cepillo manual), recortada y sin
+  fondo. Si procede de un banco de imágenes o de un fabricante, confirmar la licencia.
