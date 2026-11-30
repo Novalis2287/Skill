@@ -77,6 +77,8 @@ FONT_CANDIDATES = {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ],
 }
+FONT_CANDIDATES["redonda"] = [str(SKILL_DIR / "assets/fuentes/MPLUSRounded1c-ExtraBold.woff")] + FONT_CANDIDATES["bold"]
+FONT_CANDIDATES["redonda_media"] = [str(SKILL_DIR / "assets/fuentes/MPLUSRounded1c-Medium.woff")] + FONT_CANDIDATES["regular"]
 _font_cache = {}
 
 
@@ -360,6 +362,41 @@ def neu(w, h, base, brand, text=None, fnt=None, color=(255, 255, 255), radius=No
     return img, pad
 
 
+def neu_text(t, base, face=None, depth=1.0):
+    """Letras neumórficas: relieve suave con luz arriba-izquierda y sombra abajo-derecha.
+    t = capa RGBA con el texto (su color se conserva como cara de las letras)."""
+    pad = 40
+    a = t.getchannel("A")
+    W2, H2 = t.width + pad * 2, t.height + pad * 2
+    out = Image.new("RGBA", (W2, H2), (0, 0, 0, 0))
+    d = int(7 * depth)
+    for off, col, alpha, blur in (((-d, -d), lighten(base, 0.45), 200, 9),
+                                  ((d + 2, d + 2), darken(base, 0.50), 215, 12)):
+        m = Image.new("L", (W2, H2), 0)
+        m.paste(a, (pad + off[0], pad + off[1]))
+        m = m.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: v * alpha // 255)
+        sh = Image.new("RGBA", (W2, H2), col + (0,))
+        sh.putalpha(m)
+        out.alpha_composite(sh)
+    # cara con degradado suave (más clara arriba) para dar volumen
+    faceimg = t.copy()
+    g = Image.linear_gradient("L").resize(t.size).point(lambda v: int(v * 0.22))
+    dark = Image.new("RGBA", t.size, darken(base, 0.35) + (0,))
+    dark.putalpha(Image.composite(g, Image.new("L", t.size, 0), a))
+    faceimg.alpha_composite(dark)
+    # brillo fino en el borde superior
+    hl = Image.new("L", (W2, H2), 0)
+    hl.paste(a, (pad, pad))
+    inner = Image.new("L", (W2, H2), 0)
+    inner.paste(a, (pad + 2, pad + 3))
+    rim = Image.composite(Image.new("L", (W2, H2), 0), hl, inner).filter(ImageFilter.GaussianBlur(1)).point(lambda v: v * 150 // 255)
+    out.alpha_composite(faceimg, (pad, pad))
+    rimimg = Image.new("RGBA", (W2, H2), (255, 255, 255, 0))
+    rimimg.putalpha(rim)
+    out.alpha_composite(rimimg)
+    return out, pad
+
+
 def bg_color_at(brand, y):
     c = brand["_c"]
     return mix(c["fondo1"], c["fondo2"], max(0, min(1, y / H)))
@@ -578,10 +615,11 @@ def build_scene(sc, brand, idx, total):
             bold = pt.get("tam", "m") != "s"
             col = pal[1] if pt.get("resaltado") else ((255, 255, 255) if bold else pal[0])
             texto = pt["texto"].upper() if pt.get("mayus", bold) else pt["texto"]
-            t = text_block(texto, "bold" if bold else "regular", size, CW, col, brand, 2, line_gap=1.02)
+            t = text_block(texto, "redonda" if bold else "redonda_media", size, CW, col, brand, 2, line_gap=1.0)
+            nt, npad = neu_text(t, bg_color_at(brand, y + t.height / 2), depth=1.0 if bold else 0.5)
             depth = [1.8, 1.0, 2.4, 1.4, 2.0][i % 5]
-            layers.append(Layer(t, X0, y, 0.12 + i * 0.16, dur=0.8, dy=120, depth=depth))
-            y += t.height + (6 if bold else 0)
+            layers.append(Layer(nt, X0 - npad, y - npad, 0.12 + i * 0.16, dur=0.8, dy=120, depth=depth))
+            y += t.height + (10 if bold else 2)
 
     elif tipo in ("punto", "paso"):
         # bento: [número][icono] arriba, tarjeta grande con el contenido debajo

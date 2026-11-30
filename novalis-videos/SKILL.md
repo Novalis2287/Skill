@@ -76,7 +76,9 @@ resaltarlas con el color de acento en títulos.
 `titulo_partes` compone el título de portada con tamaños mezclados para que destaque:
 `[{"texto": "5 cuidados", "tam": "l"}, {"texto": "clave tras tu", "tam": "s"},
 {"texto": "implante", "tam": "xl", "resaltado": true}]` (`tam`: s, m, l, xl; las partes
-grandes van en mayúsculas; `resaltado` usa el celeste). Sin etiquetas ni subtítulos: la
+grandes van en mayúsculas; `resaltado` usa el celeste). Se escriben con la tipografía redondeada
+M PLUS Rounded 1c (`assets/fuentes`, licencia OFL) con efecto neumórfico: relieve suave con
+luz arriba-izquierda y sombra abajo-derecha. Sin etiquetas ni subtítulos: la
 portada solo lleva el título y al doctor presentándose en grande.
 
 Celdas de `bento`: `{"titulo", "texto", "cifra", "icono", "ancho": 1|2, "alto": 1|2, "tono": 0–4}`.
