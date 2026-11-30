@@ -122,6 +122,14 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   "palabra": "eléctrico"}]` (PNG recortado junto al guion; salta cuando el doctor dice esa
   palabra). Usa fotos propias o con licencia CC0 / dominio público / CC BY (no CC BY-SA) y
   anota los créditos en `CREDITOS.md` y en el texto del post.
+- **Visuales animados por escena** (`scripts/visuales.py`), con la clave `"visual"` de cada
+  escena: `imagen` (foto en marco con zoom lento y etiquetas que saltan; `"posicion": "arriba"`
+  la coloca bajo el título), `sticker` (foto recortada en pegatina con balanceo), `presion`
+  (cepillo vibrando con rayos de presión y aviso parpadeante), `temporizador` (reloj digital
+  que cuenta hasta `"hasta"` segundos con barra de progreso y check), `premio` (producto con
+  medalla Nº1, destellos y confeti) y `emoji` (p. ej. 👍 en pegatina con destellos). El visual
+  ocupa el espacio libre entre el contenido y la miniatura del doctor. `"fondo": ["#hex", "#hex"]`
+  cambia el degradado de una escena.
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
   izquierda a derecha a lo largo del vídeo.
 

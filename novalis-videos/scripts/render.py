@@ -749,6 +749,24 @@ def build_scene(sc, brand, idx, total):
                                 reveal=hex2rgb(brand.get("acentos", DEFAULT_ACENTOS)[i % 2])))
             y += t.height + gap
 
+    elif tipo in ("punto", "paso") and sc.get("visual"):
+        # tarjeta ancha: número grande a la izquierda + título y texto; el visual va debajo
+        inner = CW - 76 - 170
+        tt = text_block(sc["titulo"], "bold", 70, inner, ink, brand, 2, align="left", highlight=pal[3])
+        bd = text_block(sc["texto"], "regular", 42, inner, mix(ink, pal[0], 0.15), brand, 4, align="left") if sc.get("texto") else None
+        h = max(220, 44 + tt.height + (bd.height + 16 if bd else 0) + 40)
+        img, gm, pad = glass_card(CW, h, 0, brand)
+        num = Image.new("RGBA", (150, 150), (0, 0, 0, 0))
+        if sc.get("numero") is not None:
+            nb, nbp = neu(130, 130, brand["_acc"], brand, f"{int(sc['numero']):02d}", font("redonda", 66, brand),
+                          color=c["tinta"], radius=40)
+            img.alpha_composite(nb, (pad + 30 - nbp, pad + 40 - nbp))
+        img.alpha_composite(tt, (pad + 190, pad + 40))
+        if bd:
+            img.alpha_composite(bd, (pad + 190, pad + 40 + tt.height + 16))
+        layers.append(glass_layer(img, gm, pad, X0, 360, 0.0, depth=1.0))
+        sc["_bottom"] = 360 + h
+
     elif tipo in ("punto", "paso"):
         # bento: [número][icono] arriba, tarjeta grande con el contenido debajo
         top, row = 360, 240
@@ -826,8 +844,9 @@ def build_scene(sc, brand, idx, total):
                  for it, (a, b) in zip(items, spans)]
         per = max(0.45, (sc.get("_dur", 6) - 1.5) / max(1, len(items)))
         row_h = 170
-        ls, _ = bento_layers(cells, brand, X0, y, CW, row_h, delay0=0.3, step=per)
+        ls, bottom = bento_layers(cells, brand, X0, y, CW, row_h, delay0=0.3, step=per)
         layers += ls
+        sc["_bottom"] = bottom
 
     elif tipo == "bento":
         y = 350
@@ -835,9 +854,14 @@ def build_scene(sc, brand, idx, total):
             t = text_block(sc["titulo"], "bold", 64, CW, txt, brand, 2, highlight=brand["_acc"])
             layers.append(Layer(t, X0, y, 0.0, depth=1.2))
             y += t.height + 30
-        ls, _ = bento_layers(sc["celdas"], brand, X0, y, CW, sc.get("alto_fila", 220), delay0=0.25,
-                             step=sc.get("ritmo", 0.35))
+        vis = sc.get("visual") or {}
+        if vis.get("posicion") == "arriba":  # el visual va justo bajo el título
+            sc["_vis_rect"] = (X0, y, CW, vis.get("alto", 520))
+            y += vis.get("alto", 520) + 30
+        ls, bottom = bento_layers(sc["celdas"], brand, X0, y, CW, sc.get("alto_fila", 140), delay0=0.25,
+                                  step=sc.get("ritmo", 0.35))
         layers += ls
+        sc["_bottom"] = bottom
 
     elif tipo == "cierre":
         ic = icon(sc.get("icono", "sonrisa"), 120, (255, 255, 255, 255), pal[1] + (255,))
@@ -1085,6 +1109,7 @@ def load_brand(path):
     return brand
 
 
+VIS_BOTTOM = 1195  # límite inferior de los visuales (encima de la miniatura del doctor)
 DEFAULT_ACENTOS = ["#FFC145", "#FF7A6B", "#3FD9B5", "#B9A5FF"]   # ámbar, coral, menta, lavanda
 DEFAULT_FONDOS = [["#0A6FC2", "#063F7E"], ["#0796B8", "#045F80"], ["#2E68D6", "#1A3F8F"],
                   ["#0B86C9", "#07507F"], ["#1C5FB8", "#0B3570"]]
@@ -1225,11 +1250,23 @@ def main():
         tl["acc"] = acc_i
         if i > 0:
             brand["_c"]["fondo1"], brand["_c"]["fondo2"] = fondos[(i - 1) % len(fondos)]
+            if tl["sc"].get("fondo"):  # fondo propio de la escena
+                brand["_c"]["fondo1"], brand["_c"]["fondo2"] = [hex2rgb(h_) for h_ in tl["sc"]["fondo"]]
         tl["bg"] = make_background(brand)
         brand["_c"]["acento"] = acc_i
         tl["hdr"] = header(brand, i, len(scenes_tl))
         brand["_c"]["acento"] = base_acc
         tl["layers"] = build_scene(tl["sc"], brand, i, len(scenes_tl))
+        if tl["sc"].get("visual"):
+            from visuales import Visual
+            vspec = tl["sc"]["visual"]
+            rect = tl["sc"].get("_vis_rect")
+            if rect is None:
+                top = tl["sc"].get("_bottom", 700) + 30
+                rect = (90, top, W - 180, max(200, VIS_BOTTOM - top))
+            tl["vis"] = Visual(vspec, rect, Path(args.guion).parent, brand,
+                               dict(hex2rgb=hex2rgb, sticker=sticker, font=font, neu=neu, star=star,
+                                    ink=brand["_c"]["tinta"]))
         big = i == 0 and brand.get("_avatar") is not None and tl["sc"].get("tipo") == "portada"
         tl["big"] = big
         tl["caps"] = caption_layers([(c, a - tl["start"], b - tl["start"]) for c, a, b in tl["chunks"]], brand,
@@ -1462,6 +1499,8 @@ def main():
                 fr.alpha_composite(im, (x, y))
             else:
                 fr.paste(im, (x, y), im)
+        if tl.get("vis") is not None:
+            tl["vis"].draw(fr, lt, tl["dur"])
         av = brand.get("_avatar")
         cierre = tl["sc"].get("tipo") == "cierre"
         if av:

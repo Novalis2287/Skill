@@ -49,15 +49,8 @@
     {
       "tipo": "bento",
       "titulo": "1. Eliminación de *placa*",
-      "ritmo": 2.2,
+      "ritmo": 3.0,
       "celdas": [
-        {
-          "titulo": "Oscilante-rotatorio",
-          "texto": "El tipo de cepillo eléctrico que destacan los estudios",
-          "icono": "cepillo",
-          "ancho": 2,
-          "tono": 3
-        },
         {
           "titulo": "Más placa",
           "texto": "eliminada",
@@ -65,12 +58,27 @@
         },
         {
           "titulo": "Menos",
-          "texto": "inflamación de las encías",
+          "texto": "inflamación",
           "tono": 0
         }
       ],
       "locucion": "Uno. Eliminación de placa bacteriana. Los estudios científicos demuestran que los cepillos eléctricos, especialmente los oscilantes-rotatorios, pueden eliminar más placa bacteriana y reducir la inflamación de las encías.",
-      "audio": "voz2.m4a"
+      "audio": "voz2.m4a",
+      "fondo": [
+        "#0B4A9C",
+        "#051E4A"
+      ],
+      "visual": {
+        "tipo": "imagen",
+        "archivo": "placa-comparativa.jpg",
+        "etiquetas": [
+          "MANUAL",
+          "ELÉCTRICO"
+        ],
+        "posicion": "arriba",
+        "alto": 430,
+        "retardo": 0.3
+      }
     },
     {
       "tipo": "bento",
@@ -80,31 +88,36 @@
         {
           "titulo": "Manual",
           "texto": "Requiere más habilidad",
-          "icono": "cepillo",
-          "ancho": 1,
-          "alto": 2,
           "tono": 0
         },
         {
           "titulo": "Eléctrico",
           "texto": "Hace gran parte del movimiento por ti",
-          "icono": "estrella",
-          "ancho": 1,
-          "alto": 2,
           "tono": "a"
         }
       ],
       "locucion": "Dos. Técnica de cepillado. El cepillo manual requiere una mayor habilidad, mientras que el eléctrico realiza gran parte del movimiento por ti.",
-      "audio": "voz3.m4a"
+      "audio": "voz3.m4a",
+      "visual": {
+        "tipo": "sticker",
+        "archivo": "mano-cepillo.png",
+        "retardo": 0.4
+      }
     },
     {
       "tipo": "punto",
       "numero": 3,
       "icono": "alerta",
       "titulo": "Control de la *presión*",
-      "texto": "Muchos eléctricos tienen un sensor que te avisa si aprietas demasiado sobre dientes y encías.",
+      "texto": "Un sensor te avisa si aprietas demasiado.",
       "locucion": "Tres. Control de la presión. Muchos cepillos eléctricos incorporan un sensor que te avisa cuando estás ejerciendo demasiada presión sobre tus dientes y encías.",
-      "audio": "voz4.m4a"
+      "audio": "voz4.m4a",
+      "visual": {
+        "tipo": "presion",
+        "archivo": "cepillo-electrico.png",
+        "retardo": 0.4,
+        "texto": "¡Demasiada presión!"
+      }
     },
     {
       "tipo": "bento",
@@ -116,29 +129,22 @@
           "texto": "Es el tiempo de cepillado recomendado",
           "ancho": 2,
           "tono": 4
-        },
-        {
-          "titulo": "Temporizador",
-          "texto": "En muchos eléctricos, para cumplirlos",
-          "icono": "reloj",
-          "ancho": 2,
-          "tono": "a"
         }
       ],
       "locucion": "Cuatro. Tiempo de cepillado. Los temporizadores incorporados en muchos cepillos eléctricos te ayudan a cumplir los dos minutos recomendados.",
-      "audio": "voz5.m4a"
+      "audio": "voz5.m4a",
+      "visual": {
+        "tipo": "temporizador",
+        "hasta": 60,
+        "texto": "Temporizador",
+        "retardo": 0.5
+      }
     },
     {
       "tipo": "bento",
       "titulo": "¿Cuál *recomiendo*?",
       "ritmo": 1.4,
       "celdas": [
-        {
-          "titulo": "Cepillo *eléctrico*",
-          "icono": "cepillo",
-          "ancho": 2,
-          "tono": "a"
-        },
         {
           "titulo": "Con sensor",
           "texto": "de presión",
@@ -151,7 +157,14 @@
         }
       ],
       "locucion": "¿Cuál recomiendo a mis pacientes? Personalmente, recomiendo el cepillo eléctrico con sensor de presión y cabezal de cerdas suaves.",
-      "audio": "voz6.m4a"
+      "audio": "voz6.m4a",
+      "visual": {
+        "tipo": "premio",
+        "archivo": "cepillo-electrico.png",
+        "texto": "Nº1",
+        "retardo": 0.6,
+        "etiqueta": "Cepillo eléctrico"
+      }
     },
     {
       "tipo": "lista",
@@ -162,7 +175,12 @@
         "Limpia también entre tus dientes"
       ],
       "locucion": "Pero recuerda: el mejor cepillo no sirve de nada si no lo utilizas correctamente y no limpias también los espacios entre tus dientes.",
-      "audio": "voz7.m4a"
+      "audio": "voz7.m4a",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "👍",
+        "retardo": 0.5
+      }
     },
     {
       "tipo": "cierre",
