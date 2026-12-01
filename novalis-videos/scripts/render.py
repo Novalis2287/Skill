@@ -986,10 +986,11 @@ def build_scene(sc, brand, idx, total):
                         (255, 255, 255), brand, 3, align="left", line_gap=1.0)
         layers.append(Layer(t1, 70, y, 0.6, dur=0.3, dy=0, depth=0.3, blur_in=True, sync=tel.get("palabra", "cita")))
         y2 = y + t1.height + 14
-        t2 = text_block(tel.get("texto", "Llámanos o escríbenos al"), "titular_sec", 38, colw, pal[0], brand, 2,
-                        align="left")
-        layers.append(Layer(t2, 70, y2, 0.9, dur=0.3, dy=0, depth=0.3, blur_in=True, sync="llamarnos"))
-        y3 = y2 + t2.height + 8
+        y3 = y2 + 6
+        if tel.get("texto"):  # línea opcional entre la pregunta y el número
+            t2 = text_block(tel["texto"], "titular_sec", 38, colw, pal[0], brand, 2, align="left")
+            layers.append(Layer(t2, 70, y2, 0.9, dur=0.3, dy=0, depth=0.3, blur_in=True, sync="llamarnos"))
+            y3 = y2 + t2.height + 8
         num = tel.get("numero", "")
         fz = 120
         while font("titular", fz, brand).getlength(num) > colw and fz > 40:

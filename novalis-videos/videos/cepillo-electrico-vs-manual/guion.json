@@ -212,15 +212,14 @@
       "tipo": "cierre",
       "titulo": "Síguenos para más información sobre *salud dental*",
       "fondo": [
-        "#2E68D6",
-        "#1A3F8F"
+        "#0B86C9",
+        "#07507F"
       ],
-      "acento": "#B9A5FF",
+      "acento": "#FFC145",
       "telefono": {
         "numero": "681 366 800",
         "nombre": "Clínica Novalis",
         "pregunta": "¿Quieres una cita personal?",
-        "texto": "Llámanos o escríbenos al",
         "mensaje": "¡Hola! Quiero pedir una cita.",
         "palabra": "cita",
         "retardo": 0.6

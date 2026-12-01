@@ -400,11 +400,10 @@ class Telefono:
         fn = font("titular", 64, brand)
         while fn.getlength(num) > pw - 70 and fn.size > 30:
             fn = fn.font_variant(size=fn.size - 2)
-        card = Image.new("RGBA", (pw - 50, 132), (0, 0, 0, 0))
+        card = Image.new("RGBA", (pw - 50, 110), (0, 0, 0, 0))
         cd = ImageDraw.Draw(card)
-        cd.rounded_rectangle([0, 0, pw - 51, 131], 22, fill=(255, 255, 255))
-        cd.text((22, 30), "Llámanos o escríbenos", font=font("regular", 22, brand), fill=(90, 100, 110), anchor="lm")
-        cd.text((22, 86), num, font=fn, fill=ink, anchor="lm")
+        cd.rounded_rectangle([0, 0, pw - 51, 109], 22, fill=(255, 255, 255))
+        cd.text(((pw - 50) / 2, 55), num, font=fn, fill=ink, anchor="mm")
         self.card = card
         # botón WhatsApp
         bf = font("bold", 34, brand)
