@@ -1,0 +1,149 @@
+{
+  "titulo": "5 consejos para tu cicatrización después de colocarte implantes",
+  "publico": "Público general",
+  "objetivo": "Mejorar la cicatrización tras la cirugía de implantes",
+  "escenas": [
+    {
+      "tipo": "portada",
+      "titulo": "5 consejos para tu *cicatrización*",
+      "titulo_lineas": [
+        {
+          "texto": "5 consejos para tu",
+          "estilo": "condensada",
+          "palabra": ""
+        },
+        {
+          "texto": "cicatrización",
+          "estilo": "ancha",
+          "resaltado": true,
+          "palabra": ""
+        },
+        {
+          "texto": "después de colocarte implantes",
+          "estilo": "etiqueta",
+          "palabra": ""
+        }
+      ],
+      "stickers": [
+        {
+          "imagen": "implante-provisional.png",
+          "cx": 850,
+          "cy": 890,
+          "alto": 330,
+          "giro": 10,
+          "palabra": "consejos"
+        }
+      ],
+      "locucion": "Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a dar cinco consejos para mejorar tu cicatrización después de colocarte implantes dentales. Quédate hasta el final porque el último es el más importante.",
+      "audio": "voz1.m4a"
+    },
+    {
+      "tipo": "punto",
+      "numero": 1,
+      "titulo": "1. Aplica *hielo*",
+      "texto": "Frío externo las primeras 24 h, en intervalos de 15 minutos y protegiendo la piel.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "🧊",
+        "retardo": 0.5
+      },
+      "locucion": "Uno. Aplica hielo. Durante las primeras 24 horas, aplica frío externo en intervalos de 15 minutos para reducir la inflamación, protegiendo la piel.",
+      "audio": "voz2.m4a"
+    },
+    {
+      "tipo": "punto",
+      "numero": 2,
+      "titulo": "2. Cuida tu *alimentación*",
+      "texto": "Alimentos blandos y templados. No mastiques sobre la zona intervenida.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "🥣",
+        "retardo": 0.5
+      },
+      "locucion": "Dos. Cuida tu alimentación. Consume alimentos blandos y templados y evita masticar sobre la zona intervenida.",
+      "audio": "voz3.m4a"
+    },
+    {
+      "tipo": "punto",
+      "numero": 3,
+      "titulo": "3. Utiliza *enjuagues*",
+      "texto": "Desde las 24 h: clorhexidina si te la indica tu dentista, o agua tibia y sal si no tienes restricción de sal.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "💧",
+        "retardo": 0.5
+      },
+      "locucion": "Tres. Utiliza enjuagues. A partir de las primeras 24 horas, puedes realizar enjuagues suaves con clorhexidina, bajo indicación de tu dentista, o con agua tibia y sal si no tienes restricciones de sal indicadas por tu médico.",
+      "audio": "voz4.m4a"
+    },
+    {
+      "tipo": "punto",
+      "numero": 4,
+      "titulo": "4. Evita los *esfuerzos*",
+      "texto": "Las primeras 48 horas, descansa y evita el ejercicio intenso.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "🛌",
+        "retardo": 0.5
+      },
+      "locucion": "Cuatro. Evita los esfuerzos físicos. Durante las primeras 48 horas, descansa y evita realizar ejercicio intenso.",
+      "audio": "voz5.m4a"
+    },
+    {
+      "tipo": "punto",
+      "numero": 5,
+      "etiqueta": "CONSEJO 5 · EL MÁS IMPORTANTE",
+      "titulo": "No *fumes*",
+      "texto": "El tabaco reduce el oxígeno en los tejidos, dificulta la cicatrización y aumenta el riesgo de fracaso del implante.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "🚭",
+        "retardo": 0.5
+      },
+      "locucion": "Y el más importante: no fumes. El tabaco reduce el aporte de oxígeno a los tejidos, dificulta la cicatrización y aumenta el riesgo de fracaso del implante.",
+      "audio": "voz6.m4a"
+    },
+    {
+      "tipo": "punto",
+      "titulo": "Depende de *cómo te cuides*",
+      "etiqueta": "RECUERDA",
+      "texto": "El éxito de un implante no solo depende de la cirugía.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "👍",
+        "retardo": 0.5
+      },
+      "locucion": "Recuerda que el éxito de un implante no solo depende de la cirugía, sino también de cómo te cuides después de ella.",
+      "audio": "voz7.m4a"
+    },
+    {
+      "tipo": "cierre",
+      "titulo": "Síguenos para más información sobre *salud dental*",
+      "fondo": [
+        "#0B86C9",
+        "#07507F"
+      ],
+      "acento": "#FFC145",
+      "telefono": {
+        "numero": "681 366 800",
+        "nombre": "Clínica Novalis",
+        "pregunta": "¿Quieres una cita personal?",
+        "mensaje": "¡Hola! Quiero pedir una cita.",
+        "palabra": "cita",
+        "retardo": 0.6
+      },
+      "locucion": "Síguenos para más información sobre salud dental. Y si quieres una cita personal, puedes llamarnos o escribirnos al 681 366 800.",
+      "audio": "voz8.m4a"
+    }
+  ],
+  "publicacion": {
+    "texto": "¿Te vas a poner implantes dentales o te los acaban de poner? 🦷 El Dr. Martín Aguirre te da 5 consejos para tu cicatrización… y el último es el más importante. Guárdalo y compártelo con quien lo necesite.",
+    "hashtags": [
+      "#implantesdentales",
+      "#implantologia",
+      "#saludbucal",
+      "#dentista",
+      "#NovalisClinicaDental"
+    ]
+  }
+}
