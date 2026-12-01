@@ -757,6 +757,16 @@ def editorial_title(titulo, brand, y, numero=None, etiqueta=None, cap_c=104, cap
         layers.append(Layer(im, x, y, d, dur=0.28, dy=0, depth=0.3, blur_in=True))
         y += 56 + 12
         d += 0.12
+    split = []
+    for est, texto in lines:  # una línea condensada demasiado larga se parte en dos
+        tx = texto.upper()
+        if est == "condensada" and font("titular", cap_c, brand).getlength(tx) > LW * 1.25 and len(tx.split()) > 2:
+            words = tx.split()
+            best = min(range(1, len(words)), key=lambda k: abs(len(" ".join(words[:k])) - len(" ".join(words[k:]))))
+            split += [(est, " ".join(words[:best])), (est, " ".join(words[best:]))]
+        else:
+            split.append((est, texto))
+    lines = split
     for est, texto in lines:
         texto = texto.upper()
         kind = "ancha" if est == "ancha" else "titular"
@@ -964,6 +974,37 @@ def build_scene(sc, brand, idx, total):
                                   step=sc.get("ritmo", 0.35))
         layers += ls
         sc["_bottom"] = bottom
+
+    elif tipo == "cierre" and sc.get("telefono"):
+        # cierre: titular + bloque de cita a la izquierda + móvil con WhatsApp a la derecha
+        tl_, y = editorial_title(sc.get("titulo", "Síguenos para más *salud dental*"), brand, 330, delay0=0.1)
+        layers += tl_
+        y += 40
+        tel = sc["telefono"]
+        colw = 450
+        t1 = text_block(tel.get("pregunta", "¿Quieres una cita personal?").upper(), "titular", 70, colw,
+                        (255, 255, 255), brand, 3, align="left", line_gap=1.0)
+        layers.append(Layer(t1, 70, y, 0.6, dur=0.3, dy=0, depth=0.3, blur_in=True, sync=tel.get("palabra", "cita")))
+        y2 = y + t1.height + 14
+        t2 = text_block(tel.get("texto", "Llámanos o escríbenos al"), "titular_sec", 38, colw, pal[0], brand, 2,
+                        align="left")
+        layers.append(Layer(t2, 70, y2, 0.9, dur=0.3, dy=0, depth=0.3, blur_in=True, sync="llamarnos"))
+        y3 = y2 + t2.height + 8
+        num = tel.get("numero", "")
+        fz = 120
+        while font("titular", fz, brand).getlength(num) > colw and fz > 40:
+            fz -= 2
+        fn = font("titular", fz, brand)
+        bb = fn.getbbox(num)
+        ni = Image.new("RGBA", (bb[2] - bb[0] + 8, bb[3] - bb[1] + 8), (0, 0, 0, 0))
+        ImageDraw.Draw(ni).text((4 - bb[0], 4 - bb[1]), num, font=fn, fill=brand["_acc"])
+        layers.append(Layer(ni, 70, y3, 1.2, dur=0.3, dy=0, depth=0.3, blur_in=True,
+                            sync=num.split()[0] if num else None))
+        sc["_tel_rect"] = (530, y - 30, W - 530 - 30, 1330 - (y - 30))
+        aviso = sc.get("aviso", brand.get("aviso_legal"))
+        if aviso:
+            a = text_block(aviso, "regular", 24, CW, mix(txt, c["fondo1"], 0.25), brand, 3)
+            layers.append(Layer(a, X0, 1840 - a.height, 0.7, dy=0, depth=0))
 
     elif tipo == "cierre":
         ic = icon(sc.get("icono", "sonrisa"), 120, (255, 255, 255, 255), pal[1] + (255,))
@@ -1347,7 +1388,7 @@ def main():
     base_acc = brand["_c"]["acento"]
     for i, tl in enumerate(scenes_tl):
         # cada escena: su propio azul de fondo y su color de acento
-        acc_i = acentos[i % len(acentos)]
+        acc_i = hex2rgb(tl["sc"]["acento"]) if tl["sc"].get("acento") else acentos[i % len(acentos)]
         brand["_acc"] = acc_i
         tl["acc"] = acc_i
         if i > 0:
@@ -1359,6 +1400,11 @@ def main():
         tl["hdr"] = header(brand, i, len(scenes_tl))
         brand["_c"]["acento"] = base_acc
         tl["layers"] = build_scene(tl["sc"], brand, i, len(scenes_tl))
+        if tl["sc"].get("_tel_rect"):
+            from visuales import Telefono
+            tl["vis"] = Telefono(tl["sc"]["telefono"], tl["sc"]["_tel_rect"], brand,
+                                 dict(font=font, wrap=wrap, ink=brand["_c"]["tinta"], logo=brand.get("_logo_img"),
+                                      fondo=BRAND_FONDO))
         if tl["sc"].get("visual"):
             from visuales import Visual
             vspec = tl["sc"]["visual"]
@@ -1616,7 +1662,7 @@ def main():
         av = brand.get("_avatar")
         cierre = tl["sc"].get("tipo") == "cierre"
         if av:
-            cy = 1290 if cierre else CAPTION_Y_AV
+            cy = (1395 if tl["sc"].get("telefono") else 1290) if cierre else CAPTION_Y_AV
         else:
             cy = 1330 if cierre else CAPTION_Y  # en el cierre, por encima del aviso legal
         speaking = None

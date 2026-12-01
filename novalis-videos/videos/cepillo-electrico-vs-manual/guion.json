@@ -210,10 +210,22 @@
     },
     {
       "tipo": "cierre",
-      "icono": "sonrisa",
-      "titulo": "Aprende a cuidar tu *salud oral*",
-      "cta": "Síguenos",
-      "locucion": "Síguenos para aprender a cuidar mejor tu salud oral.",
+      "titulo": "Síguenos para más información sobre *salud dental*",
+      "fondo": [
+        "#2E68D6",
+        "#1A3F8F"
+      ],
+      "acento": "#B9A5FF",
+      "telefono": {
+        "numero": "681 366 800",
+        "nombre": "Clínica Novalis",
+        "pregunta": "¿Quieres una cita personal?",
+        "texto": "Llámanos o escríbenos al",
+        "mensaje": "¡Hola! Quiero pedir una cita.",
+        "palabra": "cita",
+        "retardo": 0.6
+      },
+      "locucion": "Síguenos para más información sobre salud dental. Y si quieres una cita personal, puedes llamarnos o escribirnos al 681 366 800.",
       "audio": "voz8.m4a"
     }
   ],

@@ -138,6 +138,12 @@ alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "anc
   pegatinas de producto van a la derecha del doctor (p. ej. `cx` 740 y 930, `cy` 900).
   El mismo estilo se aplica automáticamente a los títulos de todas las escenas: `"N. Texto *clave*"`
   genera la etiqueta «CONSEJO N», la línea condensada y la palabra clave en letra ancha.
+- **Cierre con cita por WhatsApp**: en la escena `cierre`, `"telefono": {"numero": "681 366 800",
+  "pregunta": "¿Quieres una cita personal?", "texto": "Llámanos o escríbenos al",
+  "mensaje": "¡Hola! Quiero pedir una cita."}` muestra a la izquierda la pregunta y el número
+  (sincronizados con la voz) y a la derecha un móvil con un chat de la clínica: indicador de
+  «escribiendo…», mensaje entrante, tarjeta con el número y botón verde de WhatsApp que late.
+  `"acento"` y `"fondo"` fijan los colores de cualquier escena (p. ej. lavanda sobre azul real).
 - **Logo**: pequeño, en una pastilla neumórfica que recorre la barra de progreso superior de
   izquierda a derecha a lo largo del vídeo.
 

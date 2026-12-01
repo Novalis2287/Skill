@@ -320,3 +320,136 @@ class Visual:
                 self.h["star"](d, px, py, 18 * (1 - 0.5 * k), sp["c"] + (a_,))
             fr.alpha_composite(lay)
         _paste(fr, im, self.cx, self.cy)
+
+
+# ---------------------------------------------------------------- maqueta de teléfono
+
+def _whatsapp_icon(size, green=(37, 211, 102)):
+    """Icono genérico de chat con auricular (círculo verde)."""
+    S = size * 4
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.ellipse([0, 0, S - 1, S - 1], fill=green)
+    # bocadillo blanco con pico
+    d.ellipse([S * 0.18, S * 0.16, S * 0.84, S * 0.80], outline=(255, 255, 255), width=int(S * 0.07))
+    d.polygon([(S * 0.22, S * 0.66), (S * 0.16, S * 0.86), (S * 0.38, S * 0.76)], fill=(255, 255, 255))
+    # auricular
+    d.rounded_rectangle([S * 0.36, S * 0.32, S * 0.46, S * 0.44], radius=S * 0.04, fill=(255, 255, 255))
+    d.rounded_rectangle([S * 0.54, S * 0.52, S * 0.66, S * 0.62], radius=S * 0.04, fill=(255, 255, 255))
+    d.line([(S * 0.41, S * 0.42), (S * 0.58, S * 0.58)], fill=(255, 255, 255), width=int(S * 0.08))
+    return im.resize((size, size), Image.LANCZOS)
+
+
+class Telefono:
+    """Móvil con chat y botón de WhatsApp que late. spec: numero, nombre, mensaje."""
+
+    def __init__(self, spec, rect, brand, h):
+        self.spec, self.rect, self.brand, self.h = spec, rect, brand, h
+        x, y, w, hh = rect
+        self.t0 = spec.get("retardo", 0.5)
+        pw, ph = 420, 840  # se diseña a tamaño fijo y se escala al hueco disponible
+        self.pw, self.ph = pw, ph
+        self.k = min(w / (pw + 120), hh / (ph + 120))
+        self.cx, self.cy = x + w / 2, y + hh / 2
+        font = h["font"]
+        green = (37, 211, 102)
+        ink = h["ink"]
+        # carcasa + pantalla
+        body = Image.new("RGBA", (pw + 120, ph + 120), (0, 0, 0, 0))
+        sm = Image.new("L", body.size, 0)
+        ImageDraw.Draw(sm).rounded_rectangle([60, 80, 60 + pw, 80 + ph], 54, fill=160)
+        sh = Image.new("RGBA", body.size, (0, 8, 30, 0))
+        sh.putalpha(sm.filter(ImageFilter.GaussianBlur(26)))
+        body.alpha_composite(sh)
+        d = ImageDraw.Draw(body)
+        d.rounded_rectangle([60, 60, 60 + pw, 60 + ph], 54, fill=(18, 24, 38))
+        sx0, sy0, sx1, sy1 = 60 + 12, 60 + 12, 60 + pw - 12, 60 + ph - 12
+        d.rounded_rectangle([sx0, sy0, sx1, sy1], 44, fill=(236, 229, 221))  # fondo del chat
+        d.rounded_rectangle([60 + pw / 2 - 46, sy0 + 10, 60 + pw / 2 + 46, sy0 + 34], 12, fill=(18, 24, 38))  # isla
+        # cabecera del chat
+        hy = sy0 + 46
+        d.rectangle([sx0, hy, sx1, hy + 86], fill=(7, 94, 84))
+        d.rounded_rectangle([sx0, sy0 + 40, sx1, hy + 20], 0, fill=(7, 94, 84))
+        logo = h["logo"]
+        av = Image.new("RGBA", (60, 60), (0, 0, 0, 0))
+        ImageDraw.Draw(av).ellipse([0, 0, 59, 59], fill=h["fondo"])
+        if logo is not None:
+            lg = logo.copy()
+            lg.thumbnail((44, 44))
+            av.alpha_composite(lg, ((60 - lg.width) // 2, (60 - lg.height) // 2))
+        body.alpha_composite(av, (int(sx0 + 18), int(hy + 13)))
+        d.text((sx0 + 92, hy + 30), spec.get("nombre", "Clínica Novalis"), font=font("bold", 26, brand),
+               fill=(255, 255, 255), anchor="lm")
+        d.text((sx0 + 92, hy + 60), "en línea", font=font("regular", 20, brand), fill=(200, 235, 225), anchor="lm")
+        self.body = body
+        self.screen = (sx0, hy + 86, sx1, sy1)
+        # mensaje (llega con animación)
+        f = font("regular", 25, brand)
+        msg = spec.get("mensaje", "¡Hola! Quiero pedir una cita.")
+        lines = h["wrap"](msg, f, pw - 120)
+        bw_ = int(max(f.getlength(l) for l in lines)) + 36
+        bh_ = 32 * len(lines) + 30
+        bub = Image.new("RGBA", (bw_, bh_), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(bub)
+        bd.rounded_rectangle([0, 0, bw_ - 1, bh_ - 1], 18, fill=(217, 253, 211))
+        for i, l in enumerate(lines):
+            bd.text((18, 16 + i * 32), l, font=f, fill=(30, 40, 40))
+        self.bubble = bub
+        # tarjeta con el número
+        num = spec.get("numero", "")
+        fn = font("titular", 64, brand)
+        while fn.getlength(num) > pw - 70 and fn.size > 30:
+            fn = fn.font_variant(size=fn.size - 2)
+        card = Image.new("RGBA", (pw - 50, 132), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(card)
+        cd.rounded_rectangle([0, 0, pw - 51, 131], 22, fill=(255, 255, 255))
+        cd.text((22, 30), "Llámanos o escríbenos", font=font("regular", 22, brand), fill=(90, 100, 110), anchor="lm")
+        cd.text((22, 86), num, font=fn, fill=ink, anchor="lm")
+        self.card = card
+        # botón WhatsApp
+        bf = font("bold", 34, brand)
+        bwid = pw - 50
+        btn = Image.new("RGBA", (bwid, 92), (0, 0, 0, 0))
+        b = ImageDraw.Draw(btn)
+        b.rounded_rectangle([0, 0, bwid - 1, 91], 46, fill=green)
+        ic = _whatsapp_icon(60, (255, 255, 255))
+        ic2 = _whatsapp_icon(56, green)
+        btn.alpha_composite(ic, (18, 16))
+        btn.alpha_composite(ic2, (20, 18))
+        b.text((bwid / 2 + 30, 46), "WhatsApp", font=bf, fill=(255, 255, 255), anchor="mm")
+        self.btn = btn
+
+    def draw(self, fr, lt, dur, out_k=0.0):
+        t = lt - self.t0
+        if t <= 0:
+            return
+        e = _ease_back(t / 0.55, 1.8)
+        ph = self.body.copy()
+        sx0, sy0, sx1, sy1 = self.screen
+        # mensaje entrante (con "escribiendo…" antes)
+        if 0.5 < t < 1.2:
+            d = ImageDraw.Draw(ph)
+            for k in range(3):
+                a = 0.4 + 0.6 * (0.5 + 0.5 * math.sin(t * 10 + k))
+                d.ellipse([sx0 + 30 + k * 26, sy0 + 34, sx0 + 46 + k * 26, sy0 + 50], fill=(140, 150, 150, int(255 * a)))
+        if t >= 1.2:
+            m = _scaled(self.bubble, _ease_back((t - 1.2) / 0.35, 2.0))
+            ph.alpha_composite(m, (int(sx1 - 24 - m.width), int(sy0 + 24)))
+        if t >= 1.6:  # tarjeta con el número
+            cdk = _ease_out((t - 1.6) / 0.4)
+            c_ = _fade(self.card, cdk)
+            ph.alpha_composite(c_, (int(sx0 + 13), int(sy1 - 260 + 30 * (1 - cdk))))
+        if t >= 2.0:  # botón que late
+            pulse = 1 + 0.05 * (0.5 + 0.5 * math.sin((t - 2.0) * 6))
+            b = _scaled(self.btn, _ease_back((t - 2.0) / 0.4, 2.2) * pulse)
+            bx = int((sx0 + sx1) / 2 - b.width / 2)
+            by = int(sy1 - 70 - b.height / 2)
+            if (t - 2.0) % 1.6 < 0.6:  # onda de "toque"
+                r = 40 + 160 * ((t - 2.0) % 1.6) / 0.6
+                ring = Image.new("RGBA", ph.size, (0, 0, 0, 0))
+                ImageDraw.Draw(ring).ellipse([(sx0 + sx1) / 2 - r, sy1 - 70 - r * 0.5, (sx0 + sx1) / 2 + r,
+                                              sy1 - 70 + r * 0.5], outline=(37, 211, 102, int(200 * (1 - r / 200))), width=6)
+                ph.alpha_composite(ring)
+            ph.alpha_composite(b, (bx, by))
+        ph = _fade(_scaled(ph, self.k * (0.8 + 0.2 * e)), min(1.0, t / 0.2) * (1 - out_k))
+        _paste(fr, ph, self.cx, self.cy + 80 * (1 - _ease_out(t / 0.55)) + 6 * math.sin(t * 1.6))

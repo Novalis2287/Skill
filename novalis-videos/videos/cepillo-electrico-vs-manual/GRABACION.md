@@ -1,6 +1,6 @@
 # Guion de grabación — «Cepillo eléctrico o manual»
 
-**Presenta:** Dr. Martín Aguirre · **Duración aprox.:** 80 s · **8 audios**
+**Presenta:** Dr. Martín Aguirre · **Duración aprox.:** 90 s · **8 audios**
 
 ## Cómo grabar
 
@@ -33,7 +33,7 @@
 > Pero recuerda: el mejor cepillo no sirve de nada si no lo utilizas correctamente y no limpias también los espacios entre tus dientes.
 
 ### voz8 — Cierre
-> Síguenos para aprender a cuidar mejor tu salud oral.
+> Síguenos para más información sobre salud dental. Y si quieres una cita personal, puedes llamarnos o escribirnos al 681 366 800.
 
 ---
 
