@@ -1,0 +1,143 @@
+{
+  "titulo": "Cómo se analiza tu situación inicial antes de un tratamiento dental",
+  "publico": "Público general",
+  "objetivo": "Explicar qué incluye un buen estudio inicial del paciente antes de cualquier tratamiento",
+  "escenas": [
+    {
+      "tipo": "portada",
+      "titulo": "Así se analiza tu *situación inicial*",
+      "titulo_lineas": [
+        {
+          "texto": "Así se analiza tu",
+          "estilo": "condensada",
+          "palabra": ""
+        },
+        {
+          "texto": "situación inicial",
+          "estilo": "ancha",
+          "resaltado": true,
+          "palabra": ""
+        },
+        {
+          "texto": "antes de cualquier tratamiento",
+          "estilo": "etiqueta",
+          "palabra": ""
+        }
+      ],
+      "locucion": "Soy el doctor Martín Aguirre, de la Clínica Novalis. Antes de cualquier tratamiento, tu dentista tiene que analizar bien tu situación inicial. Te cuento, paso a paso, en qué consiste.",
+      "audio": "voz1.m4a"
+    },
+    {
+      "tipo": "punto",
+      "numero": 1,
+      "titulo": "1. La *entrevista*",
+      "texto": "Qué te preocupa, qué esperas, tu salud general y la medicación que tomas.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "💬",
+        "retardo": 0.5
+      },
+      "locucion": "Uno. La entrevista. Tu dentista te pregunta qué te preocupa y qué esperas del tratamiento. También tu salud general y la medicación que tomas.",
+      "audio": "voz2.m4a",
+      "etiqueta": "PASO 1"
+    },
+    {
+      "tipo": "punto",
+      "numero": 2,
+      "titulo": "2. La *exploración*",
+      "texto": "Dientes, encías, mordida y articulación de la mandíbula, revisados uno a uno.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "🔍",
+        "retardo": 0.5
+      },
+      "locucion": "Dos. La exploración. Se revisan los dientes uno a uno, las encías, la mordida y la articulación de la mandíbula.",
+      "audio": "voz3.m4a",
+      "etiqueta": "PASO 2"
+    },
+    {
+      "tipo": "punto",
+      "numero": 3,
+      "titulo": "3. Las *radiografías*",
+      "texto": "Muestran lo que no se ve a simple vista. Si hace falta, una imagen 3D del hueso.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "🦷",
+        "retardo": 0.5
+      },
+      "locucion": "Tres. Las radiografías. Muestran lo que no se ve a simple vista. Y si tu caso lo necesita, un escáner 3D para ver el hueso con detalle.",
+      "audio": "voz4.m4a",
+      "etiqueta": "PASO 3"
+    },
+    {
+      "tipo": "punto",
+      "numero": 4,
+      "titulo": "4. *Fotos* y escáner",
+      "texto": "Fotografías y escáner intraoral: un registro exacto de cómo está tu boca hoy.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "📸",
+        "retardo": 0.5
+      },
+      "locucion": "Cuatro. Fotos y escáner. Se toman fotografías y un escáner de tu boca, sin moldes. Así queda un registro exacto de tu punto de partida.",
+      "audio": "voz5.m4a",
+      "etiqueta": "PASO 4"
+    },
+    {
+      "tipo": "punto",
+      "numero": 5,
+      "titulo": "5. Tu *plan*",
+      "texto": "Diagnóstico explicado, opciones de tratamiento, tiempos y presupuesto por escrito.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "📋",
+        "retardo": 0.5
+      },
+      "locucion": "Cinco. Tu plan de tratamiento. Con toda esa información, tu dentista te explica el diagnóstico, tus opciones, los tiempos y el presupuesto. Y tú decides con calma.",
+      "audio": "voz6.m4a",
+      "etiqueta": "PASO 5"
+    },
+    {
+      "tipo": "punto",
+      "titulo": "Primero, un buen *diagnóstico*",
+      "etiqueta": "RECUERDA",
+      "texto": "Pregunta todo lo que no entiendas antes de empezar.",
+      "visual": {
+        "tipo": "emoji",
+        "emoji": "👍",
+        "retardo": 0.5
+      },
+      "locucion": "Recuerda: un buen tratamiento empieza siempre por un buen diagnóstico. Pregunta todo lo que no entiendas antes de empezar.",
+      "audio": "voz7.m4a"
+    },
+    {
+      "tipo": "cierre",
+      "titulo": "Síguenos para más información sobre *salud dental*",
+      "fondo": [
+        "#0B86C9",
+        "#07507F"
+      ],
+      "acento": "#FFC145",
+      "telefono": {
+        "numero": "681 366 800",
+        "nombre": "Clínica Novalis",
+        "pregunta": "¿Quieres una cita personal?",
+        "mensaje": "¡Hola! Quiero pedir una cita.",
+        "palabra": "cita",
+        "retardo": 0.6
+      },
+      "locucion": "Síguenos para más información sobre salud dental. Y si quieres una cita personal, puedes llamarnos o escribirnos al 681 366 800.",
+      "audio": "voz8.m4a"
+    }
+  ],
+  "publicacion": {
+    "texto": "¿Sabes qué debería incluir tu primera visita antes de empezar un tratamiento dental? 🦷 El Dr. Martín Aguirre te explica, paso a paso, cómo se analiza tu situación inicial: entrevista, exploración, radiografías, fotos y escáner… y un plan claro para que decidas con calma. Guárdalo para tu próxima consulta y compártelo con quien lo necesite.",
+    "hashtags": [
+      "#primeravisita",
+      "#diagnosticodental",
+      "#saludbucal",
+      "#dentista",
+      "#NovalisClinicaDental"
+    ]
+  }
+}
