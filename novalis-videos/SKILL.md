@@ -163,3 +163,20 @@ corporativos, actualízalo ahí; no lo cambies por vídeo salvo petición.
 
 Python 3.9+, `pip install pillow edge-tts`, y `ffmpeg` en el PATH. Un vídeo de 60 s tarda
 ~30 s en renderizar.
+
+## Editar un vídeo grabado del doctor (fondo azul + cuadros de texto)
+
+Para vídeos en los que el Dr. Aguirre habla a cámara: `scripts/editar_presentador.py` recorta
+al doctor (MediaPipe), pone un fondo de estudio azul con foco de luz suave y anima cuadros de
+texto en azules de distinta saturación al ritmo de su voz (transcripción con faster-whisper).
+
+```
+pip install mediapipe faster-whisper   # y libegl1 en Linux
+python scripts/editar_presentador.py videos/<slug>/edicion.json -o videos/<slug>/<slug>.mp4 [--preview 4,9,15]
+```
+
+`edicion.json` (modelo: `videos/que-es-un-implante/edicion.json`): `video`, `inicio`/`fin`
+(corta la cortinilla de CapCut), `progreso` (barra con %) y `elementos`:
+`gancho` (cuadro marino arriba + etiqueta inclinada), `lista` (cabecera y pastillas 01, 02…;
+la última en azul fuerte) y `caja` (frase abajo, `tono`: claro, celeste, medio, fuerte, marino;
+`resaltar` colorea palabras). Cada palabra aparece cuando el doctor la dice.

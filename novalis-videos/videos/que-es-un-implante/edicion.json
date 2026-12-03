@@ -1,0 +1,23 @@
+{
+  "video": "original.mov",
+  "inicio": 0.0,
+  "fin": 21.9,
+  "progreso": {"inicio": 11.7, "fin": 21.1},
+  "elementos": [
+    {"tipo": "gancho", "inicio": 1.55, "fin": 6.3,
+     "texto": "Llegados hasta este punto, la pregunta es:",
+     "etiqueta": {"texto": "¿Qué es un implante dental?", "inicio": 3.86}},
+    {"tipo": "lista", "inicio": 6.68, "fin": 11.55,
+     "titulo": "Un implante dental, según las academias:",
+     "items": [
+       {"texto": "Americanas", "inicio": 8.48},
+       {"texto": "Europeas", "inicio": 10.46}
+     ]},
+    {"tipo": "caja", "tono": "claro", "inicio": 11.6, "fin": 13.84,
+     "texto": "Es un dispositivo de titanio", "resaltar": "titanio"},
+    {"tipo": "caja", "tono": "marino", "inicio": 13.84, "fin": 17.15,
+     "texto": "que va alojado en el hueso maxilar o en la mandíbula", "resaltar": "hueso maxilar mandíbula"},
+    {"tipo": "caja", "tono": "fuerte", "inicio": 17.15, "fin": 21.9,
+     "texto": "y que reemplaza la función de una raíz dental", "resaltar": "raíz dental"}
+  ]
+}
