@@ -129,16 +129,20 @@ class Recorte:
         return a
 
 
-def componer(frame, alfa, bg, bg_blur):
-    f = frame.astype(np.float32)
-    # gradación: un punto más fría para casar la luz cálida con el azul
-    f[..., 0] *= 0.96
-    f[..., 2] = np.minimum(f[..., 2] * 1.03, 255)
+def componer(frame, alfa, bg):
+    """Solo cambia el fondo: el doctor conserva exactamente sus colores y su luz."""
     a = alfa[..., None]
-    # envoltura de luz: el azul del fondo se cuela un poco por el borde de la silueta
-    borde = np.clip(a * (1 - a) * 4, 0, 1) ** 1.5
-    f = f * (1 - 0.35 * borde) + bg_blur * 0.35 * borde
-    return f * a + bg * (1 - a)
+    return frame.astype(np.float32) * a + bg * (1 - a)
+
+
+def filtro_color(video):
+    """Los iPhone graban en HDR (HLG, BT.2020): se pasa la gama a BT.709 sin tocar el brillo,
+    para que la piel y la luz se vean como en el móvil y no lavadas."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=color_primaries", "-of", "csv=p=0", video], capture_output=True, text=True)
+    if "bt2020" in r.stdout:
+        return "colorspace=all=bt709:iall=bt2020:itrc=bt709:format=yuv420p,"
+    return ""
 
 
 # ---------------------------------------------------------------- elementos gráficos
@@ -335,18 +339,19 @@ def main():
     ini, fin = spec.get("inicio", 0.0), spec["fin"]
 
     bg = fondo_azul()
-    bg_blur = cv2.GaussianBlur(bg, (0, 0), 25)
     rec = Recorte(a.modelo)
 
     cap = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", str(ini), "-t", str(fin - ini), "-i", video,
-                            "-vf", f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}",
+                            "-vf", f"{filtro_color(video)}fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos:out_color_matrix=bt709,crop={W}:{H}",
                             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     previews = sorted(float(x) for x in a.preview.split(",")) if a.preview else None
     if not a.preview:
         enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                                 "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                                 "-ss", str(ini), "-t", str(fin - ini), "-i", video,
-                                "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium",
+                                "-map", "0:v", "-map", "1:a", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+                                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                                "-color_range", "tv", "-c:v", "libx264", "-preset", "medium",
                                 "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                                 "-af", f"afade=t=out:st={fin - ini - 0.25}:d=0.25",
                                 "-movflags", "+faststart", a.salida], stdin=subprocess.PIPE)
@@ -360,7 +365,7 @@ def main():
         frame = np.frombuffer(buf, np.uint8).reshape(H, W, 3)
         small = cv2.resize(frame, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
         alfa = cv2.resize(rec.alfa(np.ascontiguousarray(small), int(t_rel * 1000)), (W, H), interpolation=cv2.INTER_LINEAR)
-        out = componer(frame, alfa, bg, bg_blur)
+        out = componer(frame, alfa, bg)
         ov = np.asarray(overlay(spec, t, words), np.float32)
         oa = ov[..., 3:] / 255
         out = out * (1 - oa) + ov[..., :3] * oa
