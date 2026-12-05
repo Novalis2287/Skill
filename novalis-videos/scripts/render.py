@@ -1164,7 +1164,8 @@ def elevenlabs_tts(text, cfg, path, cache_dir):
     body = {"text": text, "model_id": cfg.get("modelo", "eleven_multilingual_v2"),
             "voice_settings": cfg.get("ajustes", {"stability": 0.5, "similarity_boost": 0.8,
                                                   "style": 0.15, "use_speaker_boost": True})}
-    key = hashlib.sha1(json.dumps([cfg["voice_id"], body], sort_keys=True).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps([cfg["voice_id"], body, cfg.get("formato", "mp3_44100_128")],
+                                  sort_keys=True).encode()).hexdigest()[:16]
     cache_dir.mkdir(parents=True, exist_ok=True)
     mp3, tj = cache_dir / f"el_{key}.mp3", cache_dir / f"el_{key}.json"
     if not (mp3.exists() and tj.exists()):
@@ -1173,7 +1174,7 @@ def elevenlabs_tts(text, cfg, path, cache_dir):
         apikey = os.environ.get("ELEVENLABS_API_KEY", "proxy-injected")
         r = subprocess.run(["curl", "-sS", "-X", "POST",
                             f"https://api.elevenlabs.io/v1/text-to-speech/{cfg['voice_id']}/with-timestamps"
-                            "?output_format=mp3_44100_128",
+                            f"?output_format={cfg.get('formato', 'mp3_44100_128')}",
                             "-H", f"xi-api-key: {apikey}", "-H", "Content-Type: application/json",
                             "--data", f"@{bf}"], capture_output=True, text=True)
         bf.unlink(missing_ok=True)
@@ -1820,7 +1821,9 @@ def main():
             if tl["audio"]:
                 inputs += ["-i", str(tl["audio"])]
                 ms = int((tl["start"] + PAD_IN) * 1000)
-                filters.append(f"[{n}:a]adelay={ms}|{ms},aresample=44100[v{n}]")
+                proc = brand.get("voz_procesado")  # p. ej. graves + compresión (tono robusto)
+                pre = f"{proc}," if proc else ""
+                filters.append(f"[{n}:a]{pre}adelay={ms}|{ms},aresample=44100[v{n}]")
                 labels.append(f"[v{n}]")
                 n += 1
         if musica:
@@ -1831,10 +1834,11 @@ def main():
             vol = 0.10 if have_voice else 0.35
             filters.append(f"[{n}:a]volume={vol},atrim=0:{total:.2f},afade=t=out:st={max(0, total - 1.5):.2f}:d=1.5,aresample=44100[m]")
             labels.append("[m]")
-        filters.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0,apad,atrim=0:{total:.2f}[a]")
+        norm_ = ",loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000" if brand.get("voz_procesado") else ""
+        filters.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0{norm_},apad,atrim=0:{total:.2f}[a]")
         audio_path = tmp / "audio.m4a"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filters),
-                        "-map", "[a]", "-c:a", "aac", "-b:a", "160k", str(audio_path)], check=True)
+                        "-map", "[a]", "-c:a", "aac", "-b:a", "192k", str(audio_path)], check=True)
 
     # 4) vídeo
     mp4 = out / f"{slug}.mp4"
