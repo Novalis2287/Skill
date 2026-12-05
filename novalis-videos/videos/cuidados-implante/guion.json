@@ -26,15 +26,15 @@
       ],
       "stickers": [
         {
-          "imagen": "implante-provisional.png",
+          "imagen": "implante-corona.png",
           "cx": 850,
           "cy": 890,
-          "alto": 330,
+          "alto": 420,
           "giro": 10,
           "palabra": "consejos"
         }
       ],
-      "locucion": "Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a dar cinco consejos para mejorar tu cicatrización después de colocarte implantes dentales. Quédate hasta el final porque el último es el más importante.",
+      "locucion": "Soy el doctor Martín Aguirre y estos son los consejos que les doy a mis pacientes de la Clínica Novalis para mejorar la cicatrización después de ponerse un implante.",
       "audio": "voz1.m4a"
     },
     {
@@ -69,9 +69,11 @@
       "titulo": "3. Utiliza *enjuagues*",
       "texto": "Desde las 24 h: clorhexidina si te la indica tu dentista, o agua tibia y sal si no tienes restricción de sal.",
       "visual": {
-        "tipo": "emoji",
-        "emoji": "💧",
-        "retardo": 0.5
+        "tipo": "sticker",
+        "archivo": "enjuagues.png",
+        "retardo": 0.5,
+        "giro": -4,
+        "alto_img": 330
       },
       "locucion": "Tres. Utiliza enjuagues. A partir de las primeras 24 horas, puedes realizar enjuagues suaves con clorhexidina, bajo indicación de tu dentista, o con agua tibia y sal si no tienes restricciones de sal indicadas por tu médico.",
       "audio": "voz4.m4a"
@@ -145,5 +147,6 @@
       "#dentista",
       "#NovalisClinicaDental"
     ]
-  }
+  },
+  "efectos_sonido": false
 }

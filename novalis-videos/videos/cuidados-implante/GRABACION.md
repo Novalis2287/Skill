@@ -7,7 +7,7 @@
 ---
 
 ### voz1 — Presentación
-> Soy el doctor Martín Aguirre, de la Clínica Novalis, y hoy te voy a dar cinco consejos para mejorar tu cicatrización después de colocarte implantes dentales. Quédate hasta el final porque el último es el más importante.
+> Soy el doctor Martín Aguirre y estos son los consejos que les doy a mis pacientes de la Clínica Novalis para mejorar la cicatrización después de ponerse un implante.
 
 ### voz2 — Aplica hielo
 > Uno. Aplica hielo. Durante las primeras 24 horas, aplica frío externo en intervalos de 15 minutos para reducir la inflamación, protegiendo la piel.
