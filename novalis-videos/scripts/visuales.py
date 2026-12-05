@@ -347,6 +347,7 @@ class Telefono:
         self.spec, self.rect, self.brand, self.h = spec, rect, brand, h
         x, y, w, hh = rect
         self.t0 = spec.get("retardo", 0.5)
+        self.tipo = "telefono"
         pw, ph = 420, 840  # se diseña a tamaño fijo y se escala al hueco disponible
         self.pw, self.ph = pw, ph
         self.k = min(w / (pw + 120), hh / (ph + 120))

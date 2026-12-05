@@ -174,3 +174,24 @@ corporativos, actualízalo ahí; no lo cambies por vídeo salvo petición.
 
 Python 3.9+, `pip install pillow edge-tts`, y `ffmpeg` en el PATH. Un vídeo de 60 s tarda
 ~30 s en renderizar.
+
+## Estilo de edición aprobado (referencia: reel «¿Cepillo manual o eléctrico?»)
+
+Es el estilo de todos los reels nuevos; viene activado por defecto en `marca.json`:
+
+- **Ritmo ágil**: voz de ElevenLabs (Martín 5) acelerada sin cambiar el tono (`tempo_voz` 1.15
+  en `marca.json`, o `"duracion_objetivo": 79` en el guion para ajustar el tempo y llegar a esa
+  duración) y pausas cortas entre escenas (`pausas`: 0,2 s antes y 0,3 s después de hablar).
+- **Sin música de fondo.** Silencios limpios entre frases.
+- **Efectos de sonido sintetizados** (`scripts/sfx.py`, sin derechos de terceros), colocados
+  automáticamente según lo que pasa en pantalla:
+  - destello «flash» al aparecer el doctor en pegatina;
+  - «pop» al saltar cada pegatina, imagen o emoji;
+  - «whoosh» + «ding» agudo en cada cambio de escena;
+  - vibración suave en el visual `presion`;
+  - campanilla sostenida al aparecer la medalla del visual `premio`;
+  - «blip» al completar el temporizador y al llegar el mensaje del móvil;
+  - doble campana en «Pero recuerda…» y en el cierre;
+  - vibración de teléfono cuando aparece el botón de WhatsApp.
+  Volumen con `volumen_efectos` (0.7); se desactivan con `"efectos_sonido": false`.
+- Mezcla final normalizada a −14 LUFS, AAC 192 kbps, 48 kHz.

@@ -74,5 +74,12 @@
     },
     "formato": "mp3_44100_192"
   },
-  "voz_procesado": "highpass=f=70,equalizer=f=140:t=q:w=1:g=3,equalizer=f=3500:t=q:w=1.5:g=1.5,acompressor=threshold=-20dB:ratio=3:attack=10:release=150"
+  "voz_procesado": "highpass=f=70,equalizer=f=140:t=q:w=1:g=3,equalizer=f=3500:t=q:w=1.5:g=1.5,acompressor=threshold=-20dB:ratio=3:attack=10:release=150",
+  "pausas": [
+    0.2,
+    0.3
+  ],
+  "efectos_sonido": true,
+  "volumen_efectos": 0.7,
+  "tempo_voz": 1.15
 }

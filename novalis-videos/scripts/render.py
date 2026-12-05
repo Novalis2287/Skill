@@ -1380,7 +1380,7 @@ def main():
     musica = args.musica or brand.get("musica")
 
     # 1) duraciones (+ audio de voz)
-    PAD_IN, PAD_OUT = 0.35, 0.45
+    PAD_IN, PAD_OUT = (guion.get("pausas") or brand.get("pausas") or [0.35, 0.45])
     timeline, t = [], 0.0
     intro = brand.get("intro") or {}
     intro_img = None
@@ -1397,6 +1397,7 @@ def main():
             import edge_tts  # noqa: F401
         except ImportError:
             sys.exit("Falta edge-tts:  pip install edge-tts")
+    voces = []
     for i, sc in enumerate(escenas):
         loc = sc.get("locucion", "").strip()
         bounds, apath = None, None
@@ -1427,6 +1428,31 @@ def main():
             speech = audio_duration(apath)
         else:
             speech = max(1.5, len(loc.split()) / 2.7)  # ~160 palabras/min
+        voces.append([apath, bounds, speech, bool(rec)])
+
+    # ritmo: acelera la voz sin cambiar el tono (atempo), fijo o para llegar a una duración
+    tempo = float(guion.get("tempo_voz", brand.get("tempo_voz", 1.0)))
+    if guion.get("duracion_objetivo") and any(v[0] for v in voces):
+        habla = sum(v[2] for v in voces)
+        pausas = len(escenas) * (PAD_IN + PAD_OUT)
+        tempo = habla / max(1.0, float(guion["duracion_objetivo"]) - pausas)
+        tempo = max(0.85, min(1.35, tempo))
+    if abs(tempo - 1.0) > 0.01:
+        print(f"Ritmo de voz x{tempo:.2f} (sin cambiar el tono)")
+        for k, v in enumerate(voces):
+            if v[0] and not args.preview:
+                src = v[0]
+                dst = tmp / f"voz_{k:02}_t.wav"
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"atempo={tempo:.4f}",
+                                "-ar", "44100", str(dst)], check=True)
+                v[0] = dst
+                v[2] = audio_duration(dst)
+                if v[1]:
+                    v[1] = [(a / tempo, b / tempo) for a, b in v[1]]
+
+    for i, sc in enumerate(escenas):
+        loc = sc.get("locucion", "").strip()
+        apath, bounds, speech, _rec = voces[i]
         dur = sc.get("duracion") or (PAD_IN + speech + PAD_OUT)
         dur = max(dur, 2.5)
         sc["_dur"] = dur
@@ -1811,6 +1837,40 @@ def main():
     # portada
     render_frame(scenes_tl[0], 3.0, with_caps=False).convert("RGB").save(out / f"{slug}_portada.png")
 
+    # 2b) efectos de sonido sincronizados con lo que pasa en pantalla
+    sfx_path = None
+    if (guion.get("efectos_sonido", brand.get("efectos_sonido", True))) and not args.preview:
+        from sfx import build_track
+        ev = []
+        for i, tl in enumerate(scenes_tl):
+            st = tl["start"]
+            tipo = tl["sc"].get("tipo")
+            if i == 0 and tl.get("big") and doc is not None and doc.get("sticker"):
+                ev.append((0.08, "flash", 1.0))
+            if i > 0:
+                ev += [(st - 0.05, "whoosh", 1.0), (st + 0.32, "ding", 0.8)]
+            for stk in tl.get("stickers", []):
+                ev.append((st + stk["t"], "pop", 0.9))
+            if tipo in ("lista",) or tl["sc"].get("etiqueta", "").upper().startswith("RECUERDA") \
+                    or tl["sc"].get("titulo", "").replace("*", "").lower().startswith("pero recuerda"):
+                ev.append((st + 0.45, "bell2", 0.9))
+            v = tl.get("vis")
+            if v is not None:
+                vt = getattr(v, "tipo", "telefono")
+                t0 = st + getattr(v, "t0", 0.5)
+                if vt in ("imagen", "sticker", "emoji", "presion", "premio"):
+                    ev.append((t0, "pop", 0.9))
+                if vt == "presion":
+                    ev.append((t0 + 0.6, "buzz", 0.45))
+                if vt == "premio":
+                    ev.append((t0 + 0.7, "chime", 1.0))
+                if vt == "temporizador":
+                    run = max(0.1, tl["dur"] - getattr(v, "t0", 0.5) - 1.6)
+                    ev.append((t0 + 0.3 + run, "blip", 0.9))
+                if vt == "telefono":
+                    ev += [(t0 + 1.2, "blip", 0.8), (t0 + 2.0, "phone", 1.0), (st + 0.45, "bell2", 0.9)]
+        sfx_path = build_track(ev, total, tmp / "sfx.wav")
+
     # 3) audio final
     audio_path = None
     have_voice = any(tl["audio"] for tl in timeline)
@@ -1826,6 +1886,11 @@ def main():
                 filters.append(f"[{n}:a]{pre}adelay={ms}|{ms},aresample=44100[v{n}]")
                 labels.append(f"[v{n}]")
                 n += 1
+        if sfx_path:
+            inputs += ["-i", str(sfx_path)]
+            filters.append(f"[{n}:a]volume={brand.get('volumen_efectos', 0.7)},aresample=44100[fx]")
+            labels.append("[fx]")
+            n += 1
         if musica:
             mp = Path(musica)
             if not mp.is_absolute() and not mp.exists():
