@@ -67,7 +67,7 @@
           "palabra": "cual"
         }
       ],
-      "velocidad_voz": 0.88
+      "velocidad_voz": 0.92
     },
     {
       "tipo": "bento",
@@ -102,7 +102,7 @@
         "alto": 315,
         "retardo": 0.3
       },
-      "velocidad_voz": 1.12
+      "velocidad_voz": 1.2
     },
     {
       "tipo": "bento",
@@ -131,7 +131,7 @@
         "alto_img": 440,
         "giro": 10
       },
-      "velocidad_voz": 0.9
+      "velocidad_voz": 1.0
     },
     {
       "tipo": "punto",
@@ -169,7 +169,7 @@
         "texto": "Temporizador",
         "retardo": 0.5
       },
-      "velocidad_voz": 1.03
+      "velocidad_voz": 1.15
     },
     {
       "tipo": "bento",
@@ -233,7 +233,7 @@
       },
       "locucion": "Síguenos para más información sobre salud dental. Y si quieres una cita personal, puedes llamarnos o escribirnos al 681 366 800.",
       "audio": "voz8.m4a",
-      "velocidad_voz": 1.08
+      "velocidad_voz": 1.15
     }
   ],
   "publicacion": {

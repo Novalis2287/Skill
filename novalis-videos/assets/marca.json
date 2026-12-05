@@ -63,8 +63,8 @@
     ]
   ],
   "elevenlabs": {
-    "voice_id": "qcyE8pwtdZKYXlpih2eX",
-    "nombre": "Martín 4",
+    "voice_id": "bJObZeNVf3Q0ZNOJZ7Bo",
+    "nombre": "Martín 5",
     "modelo": "eleven_multilingual_v2",
     "ajustes": {
       "stability": 0.6,

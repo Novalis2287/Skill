@@ -30,7 +30,7 @@ conforme a la normativa de publicidad sanitaria.
    genera un PNG por escena. Revísalos (texto cortado, solapes) y enséñalos al usuario.
 5. **Render.** `python scripts/render.py videos/<slug>/guion.json -o videos/<slug> [--voz]`
    - **Voz clonada del Dr. Martín (ElevenLabs, recomendado):** `--elevenlabs`. Usa la voz
-     «Martín 4» (`elevenlabs.voice_id` en `marca.json`, modelo `eleven_multilingual_v2`). Pide
+     «Martín 5» (`elevenlabs.voice_id` en `marca.json`, modelo `eleven_multilingual_v2`). Pide
      marcas de tiempo por carácter, así el karaoke de subtítulos va exacto, y guarda audio y
      tiempos en `videos/<slug>/voz-cache/`: si el texto de una escena no cambia, no se vuelve a
      gastar saldo. La clave de API la añade el proxy del entorno (cabecera `xi-api-key`); fuera
