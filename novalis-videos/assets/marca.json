@@ -61,5 +61,16 @@
       "#1C5FB8",
       "#0B3570"
     ]
-  ]
+  ],
+  "elevenlabs": {
+    "voice_id": "qcyE8pwtdZKYXlpih2eX",
+    "nombre": "Martín 4",
+    "modelo": "eleven_multilingual_v2",
+    "ajustes": {
+      "stability": 0.5,
+      "similarity_boost": 0.8,
+      "style": 0.15,
+      "use_speaker_boost": true
+    }
+  }
 }

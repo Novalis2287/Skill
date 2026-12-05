@@ -1155,6 +1155,55 @@ def srt_time(t):
 PROXY = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
 
 
+def elevenlabs_tts(text, cfg, path, cache_dir):
+    """Voz de ElevenLabs (voz clonada del doctor). Pide marcas de tiempo por carácter para
+    sincronizar el karaoke y guarda audio + tiempos en caché (no se vuelve a gastar saldo
+    si el texto no cambia). La clave la añade el proxy del entorno (cabecera xi-api-key);
+    fuera de él, define ELEVENLABS_API_KEY."""
+    import base64, hashlib
+    body = {"text": text, "model_id": cfg.get("modelo", "eleven_multilingual_v2"),
+            "voice_settings": cfg.get("ajustes", {"stability": 0.5, "similarity_boost": 0.8,
+                                                  "style": 0.15, "use_speaker_boost": True})}
+    key = hashlib.sha1(json.dumps([cfg["voice_id"], body], sort_keys=True).encode()).hexdigest()[:16]
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    mp3, tj = cache_dir / f"el_{key}.mp3", cache_dir / f"el_{key}.json"
+    if not (mp3.exists() and tj.exists()):
+        bf = cache_dir / f"el_{key}_req.json"
+        bf.write_text(json.dumps(body), encoding="utf-8")
+        apikey = os.environ.get("ELEVENLABS_API_KEY", "proxy-injected")
+        r = subprocess.run(["curl", "-sS", "-X", "POST",
+                            f"https://api.elevenlabs.io/v1/text-to-speech/{cfg['voice_id']}/with-timestamps"
+                            "?output_format=mp3_44100_128",
+                            "-H", f"xi-api-key: {apikey}", "-H", "Content-Type: application/json",
+                            "--data", f"@{bf}"], capture_output=True, text=True)
+        bf.unlink(missing_ok=True)
+        try:
+            d = json.loads(r.stdout)
+        except json.JSONDecodeError:
+            sys.exit(f"ElevenLabs no respondió JSON: {r.stdout[:300]} {r.stderr[:300]}")
+        if "audio_base64" not in d:
+            sys.exit(f"ElevenLabs: {d}")
+        mp3.write_bytes(base64.b64decode(d["audio_base64"]))
+        tj.write_text(json.dumps(d.get("alignment") or {}), encoding="utf-8")
+    al = json.loads(tj.read_text(encoding="utf-8"))
+    # marcas por palabra a partir de las de cada carácter
+    words, cur = [], None
+    for ch, a, b in zip(al.get("characters", []), al.get("character_start_times_seconds", []),
+                        al.get("character_end_times_seconds", [])):
+        if ch.isspace():
+            if cur:
+                words.append(tuple(cur))
+            cur = None
+        elif cur is None:
+            cur = [a, b]
+        else:
+            cur[1] = b
+    if cur:
+        words.append(tuple(cur))
+    shutil.copy(mp3, path)
+    return words
+
+
 def piper_tts(text, model, path, speaker=None, length_scale=1.0):
     """Voz local y gratuita con Piper (pip install piper-tts). Sin internet."""
     cmd = [sys.executable, "-m", "piper", "-m", str(model), "-f", str(path),
@@ -1306,6 +1355,8 @@ def main():
     ap.add_argument("--voz", action="store_true", help="Generar locución con edge-tts")
     ap.add_argument("--voz-id", default=None, help="Voz edge-tts (p.ej. es-ES-ElviraNeural)")
     ap.add_argument("--velocidad", default="+5%", help="Velocidad de la voz (edge-tts)")
+    ap.add_argument("--elevenlabs", action="store_true",
+                    help="Voz de ElevenLabs configurada en marca.json (voz clonada del doctor)")
     ap.add_argument("--piper", default=None, help="Modelo Piper .onnx (voz local gratuita, sin internet)")
     ap.add_argument("--piper-speaker", default=None, help="Locutor del modelo Piper (p.ej. 0 = hombre en sharvard)")
     ap.add_argument("--piper-velocidad", type=float, default=1.0, help="Piper: >1 más lento, <1 más rápido")
@@ -1353,6 +1404,13 @@ def main():
             print(f"  Aviso: no encuentro el audio '{sc['audio']}' (escena {i + 1}); se usa duración estimada.")
         if rec:  # voz grabada por el presentador
             apath = rec
+            speech = audio_duration(apath)
+        elif args.elevenlabs and loc and not args.preview:
+            cfg = brand.get("elevenlabs") or {}
+            if not cfg.get("voice_id"):
+                sys.exit("Falta 'elevenlabs.voice_id' en marca.json")
+            apath = tmp / f"voz_{i:02}.mp3"
+            bounds = elevenlabs_tts(loc.replace("*", ""), cfg, apath, Path(args.guion).parent / "voz-cache")
             speech = audio_duration(apath)
         elif args.piper and loc and not args.preview:
             apath = tmp / f"voz_{i:02}.wav"
