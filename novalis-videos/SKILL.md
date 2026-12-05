@@ -35,6 +35,8 @@ conforme a la normativa de publicidad sanitaria.
      tiempos en `videos/<slug>/voz-cache/`: si el texto de una escena no cambia, no se vuelve a
      gastar saldo. La clave de API la añade el proxy del entorno (cabecera `xi-api-key`); fuera
      de este entorno, exporta `ELEVENLABS_API_KEY`. Plan Creator: uso comercial permitido.
+     Ritmo: `"voz_ajustes": {"speed": 0.9}` en el guion o `"velocidad_voz": 0.85` por escena
+     (0.7–1.2). Apunta a ~125–130 palabras/min; ElevenLabs no ralentiza todas las frases igual.
    - **Voz del Dr. Aguirre (grabada):** añade `"audio": "vozN.m4a"` a cada escena y escribe
      `videos/<slug>/GRABACION.md` con la locución de cada bloque y los consejos de grabación
      (modelo: `ejemplos/GRABACION-cuidados-tras-implante.md`). Muéstrale ese guion al usuario.

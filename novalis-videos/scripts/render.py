@@ -1406,7 +1406,11 @@ def main():
             apath = rec
             speech = audio_duration(apath)
         elif args.elevenlabs and loc and not args.preview:
-            cfg = brand.get("elevenlabs") or {}
+            cfg = json.loads(json.dumps(brand.get("elevenlabs") or {}))
+            cfg.setdefault("ajustes", {})
+            cfg["ajustes"].update(guion.get("voz_ajustes", {}))  # ajustes del vídeo (p. ej. "speed")
+            if sc.get("velocidad_voz"):  # ritmo de una escena concreta (0.7–1.2)
+                cfg["ajustes"]["speed"] = sc["velocidad_voz"]
             if not cfg.get("voice_id"):
                 sys.exit("Falta 'elevenlabs.voice_id' en marca.json")
             apath = tmp / f"voz_{i:02}.mp3"

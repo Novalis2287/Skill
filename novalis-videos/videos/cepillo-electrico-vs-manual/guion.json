@@ -66,7 +66,8 @@
           "estilo": "etiqueta",
           "palabra": "cual"
         }
-      ]
+      ],
+      "velocidad_voz": 0.8
     },
     {
       "tipo": "bento",
@@ -100,7 +101,8 @@
         "posicion": "arriba",
         "alto": 315,
         "retardo": 0.3
-      }
+      },
+      "velocidad_voz": 1.0
     },
     {
       "tipo": "bento",
@@ -128,7 +130,8 @@
         "y": 0.56,
         "alto_img": 440,
         "giro": 10
-      }
+      },
+      "velocidad_voz": 0.9
     },
     {
       "tipo": "punto",
@@ -143,7 +146,8 @@
         "archivo": "cepillo-electrico.png",
         "retardo": 0.4,
         "texto": "¡Demasiada presión!"
-      }
+      },
+      "velocidad_voz": 0.9
     },
     {
       "tipo": "bento",
@@ -164,7 +168,8 @@
         "hasta": 120,
         "texto": "Temporizador",
         "retardo": 0.5
-      }
+      },
+      "velocidad_voz": 0.95
     },
     {
       "tipo": "bento",
@@ -190,7 +195,8 @@
         "texto": "Nº1",
         "retardo": 0.6,
         "etiqueta": "Cepillo eléctrico"
-      }
+      },
+      "velocidad_voz": 0.9
     },
     {
       "tipo": "lista",
@@ -206,7 +212,8 @@
         "tipo": "emoji",
         "emoji": "👍",
         "retardo": 0.5
-      }
+      },
+      "velocidad_voz": 0.8
     },
     {
       "tipo": "cierre",
@@ -225,7 +232,8 @@
         "retardo": 0.6
       },
       "locucion": "Síguenos para más información sobre salud dental. Y si quieres una cita personal, puedes llamarnos o escribirnos al 681 366 800.",
-      "audio": "voz8.m4a"
+      "audio": "voz8.m4a",
+      "velocidad_voz": 1.0
     }
   ],
   "publicacion": {
