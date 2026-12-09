@@ -85,6 +85,13 @@ Celdas de `bento`: `{"titulo", "texto", "cifra", "icono", "ancho": 1|2, "alto": 
 `tono` elige el azul de la paleta (0 = celeste muy claro … 4 = azul marino); sin `tono` se
 alternan solos. Ejemplo: `{"cifra": "2×", "texto": "más riesgo si fumas", "ancho": 1, "alto": 2, "tono": 4}`.
 
+## Casos clínicos y vídeos explicativos con esquemas (estilo Visualait)
+
+Cuando el usuario pida analizar el caso de un paciente con sus fotos (situación inicial,
+plan, antes/después) o un vídeo explicativo con dibujos animados de líneas blancas sobre
+fondo azul, **no uses `render.py`**: sigue `references/estilo-casos-clinicos.md` y parte de
+los scripts de `scripts/casos/`.
+
 ## Estilo visual
 
 - **Bento grid**: tarjetas en rejilla de 2 columnas con tamaños distintos (`punto`, `lista`,
