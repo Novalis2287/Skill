@@ -1,3 +1,6 @@
 fr/
 prev/
 voz-cache/*_req.json
+src/
+*_simulacion*
+simulacion-*

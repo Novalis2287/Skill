@@ -18,6 +18,23 @@ cada sección, anotación y subtítulo sigue a la voz.
 import json, math, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 
+# Esta versión de Pillow ignora la transparencia del color en el texto: el texto con alfa
+# se dibuja aquí como máscara y se funde, para que los fundidos de textos funcionen.
+_text_orig = ImageDraw.ImageDraw.text
+def _text_alfa(self, xy, text, fill=None, font=None, anchor=None, *a, **kw):
+    if fill is None or not isinstance(fill, tuple) or len(fill) != 4 or fill[3] >= 255:
+        return _text_orig(self, xy, text, fill, font, anchor, *a, **kw)
+    if fill[3] <= 0: return
+    im = self._image
+    x0, y0, x1, y1 = [int(v) for v in ImageDraw.Draw(Image.new('L', (1, 1))).textbbox(xy, text, font=font, anchor=anchor)]
+    x0, y0 = max(0, x0 - 2), max(0, y0 - 2); x1, y1 = min(im.width, x1 + 2), min(im.height, y1 + 2)
+    if x1 <= x0 or y1 <= y0: return
+    m = Image.new('L', (x1 - x0, y1 - y0), 0)
+    _text_orig(ImageDraw.Draw(m), (xy[0] - x0, xy[1] - y0), text, 255, font, anchor, *a, **kw)
+    m = m.point(lambda v: v * fill[3] // 255)
+    im.paste(fill[:3] + ((255,) if im.mode == 'RGBA' else ()), (x0, y0, x1, y1), m)
+ImageDraw.ImageDraw.text = _text_alfa
+
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.normpath(os.path.join(AQUI, '../..'))
 SAL = os.environ.get('SALIDA', os.path.join(RAIZ, 'videos/perdida-hueso'))
@@ -304,7 +321,7 @@ def dientes(d, st, a0):
 def frame_esquema(t):
     """Gancho (estado final, como adelanto) + secciones diente → consecuencias."""
     ov = Image.new('RGBA', (W * K, HH * K)); d = ImageDraw.Draw(ov)
-    base = BG.copy().convert('RGBA'); dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
+    base = BG.copy().convert('RGBA')
     if t < T_DIENTE:   # ---- GANCHO: así queda la zona años después
         a0 = ph(t, 0.0, 0.6)
         st = dict(ext=1, res=1, tilt=1, extr=1, ghost=ph(t, P(1, 0.0), P(1, 0.5)), ghost_crest=ph(t, P(1, 0.0), P(1, 0.5)))
@@ -378,6 +395,7 @@ def frame_esquema(t):
             if s in ('diente', 'extraccion', 'reabsorcion', 'mueven', 'consecuencias') and t >= P(i) - 0.25: sec = s
     small = ov.resize((W, HH), Image.LANCZOS)
     base.alpha_composite(small, (0, 0))
+    base = base.convert('RGB'); dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
     # título con fundido cruzado al cambiar de sección
     secs_t = [('gancho', 0.0)] + [(s, SEC_INI(s) - 0.25) for s in ('diente', 'extraccion', 'reabsorcion', 'mueven', 'consecuencias')]
     for i, (s, ts) in enumerate(secs_t):
@@ -403,9 +421,102 @@ def frame_esquema(t):
         legend(dd, chain, 1240, t, 82)
     return base.convert('RGB')
 
+# ---- gancho: perfiles que se transforman (arriba) + doctor (abajo)
+# La imagen de los 3 perfiles va en <SALIDA>/src/perfiles.png (fuera del repositorio: derechos
+# por confirmar). Sin ella, el gancho usa el esquema dañado.
+PERF_SRC = os.path.join(SAL, 'src/perfiles.png')
+PERF_RX = (412, 903, 1398); PERF_Y = (11, 337); PERF_W = 315     # paneles: borde derecho (nariz), alto, ancho
+PERF_S = 2.45; PERF_X0 = (W - int(PERF_W * PERF_S)) // 2; PERF_Y0 = 205
+SN_Y = (92, 94, 100); ME_Y = (272, 271, 257)                    # subnasal y mentón en cada panel
+DOC_SRC = os.path.join(SAL, 'src/doctor.png') if os.path.exists(os.path.join(SAL, 'src/doctor.png')) else os.path.join(RAIZ, 'assets/presentador-silueta.png')
+_G = {}
+
+def _gancho_init():
+    if _G: return _G
+    import numpy as np, cv2
+    src = Image.open(PERF_SRC).convert('RGB')
+    w, h = int(PERF_W * PERF_S), int((PERF_Y[1] - PERF_Y[0]) * PERF_S)
+    pans = [np.asarray(src.crop((rx - PERF_W, PERF_Y[0], rx, PERF_Y[1])).resize((w, h), Image.LANCZOS)).astype(np.float32) for rx in PERF_RX]
+    # recorte sobre azul: el blanco se vuelve transparente; bordes del panel difuminados
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    edge = np.clip(xx / 140, 0, 1) * np.clip(yy / 50, 0, 1) * np.clip((h - yy) / 170, 0, 1)
+    rgba = []
+    for pnl in pans:
+        dist = 255 - pnl.min(axis=2)
+        al = np.clip((dist - 12) / 18, 0, 1)
+        al = cv2.GaussianBlur(al, (0, 0), 1.2) * edge
+        rgba.append(np.dstack([pnl, al * 255]))
+    gray = [cv2.cvtColor(p_.astype(np.uint8), cv2.COLOR_RGB2GRAY) for p_ in pans]
+    fl = lambda a_, b_: cv2.calcOpticalFlowFarneback(a_, b_, None, 0.5, 5, 41, 6, 7, 1.5, 0)
+    _G.update(np=np, cv2=cv2, rgba=rgba, w=w, h=h, gx=xx, gy=yy,
+              F=[(fl(gray[0], gray[1]), fl(gray[1], gray[0])), (fl(gray[1], gray[2]), fl(gray[2], gray[1]))])
+    doc = Image.open(DOC_SRC).convert('RGBA'); dw = 640
+    _G['doc'] = doc.resize((dw, int(doc.height * dw / doc.width)), Image.LANCZOS)
+    return _G
+
+def _morph(k, u):
+    g = _gancho_init(); np, cv2 = g['np'], g['cv2']
+    A_, B_ = g['rgba'][k], g['rgba'][k + 1]; fab, fba = g['F'][k]
+    if u <= 0: out = A_
+    elif u >= 1: out = B_
+    else:
+        wa = cv2.remap(A_, g['gx'] + u * fba[..., 0], g['gy'] + u * fba[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        wb = cv2.remap(B_, g['gx'] + (1 - u) * fab[..., 0], g['gy'] + (1 - u) * fab[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        out = wa * (1 - u) + wb * u
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
+
 def frame_gancho(t):
-    # Provisional: gancho con el esquema dañado. Se sustituirá por la imagen de perfiles + doctor.
-    return frame_esquema(t)
+    if not os.path.exists(PERF_SRC): return frame_esquema(t)
+    g = _gancho_init()
+    s1 = ph(t, P(0, 0.35), P(0, 0.95)); s2 = ph(t, P(1, 0.05), P(1, 0.7))
+    face = _morph(1, s2) if s2 > 0 else _morph(0, s1)
+    lm = lambda arr: (lerp(arr[1], arr[2], s2) if s2 > 0 else lerp(arr[0], arr[1], s1))
+    sn, me = lm(SN_Y), lm(ME_Y)
+    # zoom lento del 4 % y, al final, zoom a la mandíbula como puente al esquema
+    zb = ph(t, P(2, 1.0) - 0.2, T_DIENTE)
+    z = (1 + 0.04 * ph(t, 0, P(2, 1.0))) * (1 + 1.2 * zb * zb)
+    ax, ay = 215 * PERF_S, 255 * PERF_S                  # ancla: mandíbula
+    fw, fh = int(g['w'] * z), int(g['h'] * z)
+    fz = face.resize((fw, fh), Image.LANCZOS)
+    px, py = PERF_X0 + ax - ax * z, PERF_Y0 + ay - ay * z
+    im = BG.copy().convert('RGBA')
+    # doctor (provisional: foto fija hasta tener el vídeo)
+    da = 1 - ph(t, P(2, 1.0) - 0.3, T_DIENTE)
+    doc = g['doc']; dz = 1 + 0.02 * ph(t, 0, T_DIENTE)
+    dd_ = doc.resize((int(doc.width * dz), int(doc.height * dz)), Image.LANCZOS)
+    if da < 1: dd_.putalpha(dd_.getchannel('A').point(lambda v: int(v * da)))
+    im.alpha_composite(dd_, ((W - dd_.width) // 2, 1030 + int((1 - da) * 40)))
+    im.alpha_composite(fz, (int(px), int(py)))
+    im = im.convert('RGB'); d = ImageDraw.Draw(im, 'RGBA')
+    oa = 1 - ph(zb, 0, 0.4)
+    # cota del tercio inferior (subnasal → mentón)
+    ca = ph(t, P(0, 0.05), P(0, 0.3)) * oa
+    if ca > 0:
+        X = PERF_X0 + 302 * PERF_S
+        ysn, yme = PERF_Y0 + sn * PERF_S, PERF_Y0 + me * PERF_S
+        for y_, x0 in ((ysn, 258), (yme, 236)):
+            xx0 = PERF_X0 + x0 * PERF_S; xx = xx0
+            while xx < X + 40:
+                d.line([(xx, y_), (min(xx + 14, X + 40), y_)], fill=WH + (int(220 * ca),), width=3); xx += 24
+        col = AMB if s1 > 0.05 else WH
+        d.line([(X, ysn), (X, yme)], fill=col + (int(255 * ca),), width=5)
+        for y_ in (ysn, yme): d.line([(X - 16, y_), (X + 16, y_)], fill=col + (int(255 * ca),), width=5)
+        d.text((X, yme + 18), 'TERCIO', font=F(SM, 20), fill=col + (int(255 * ca),), anchor='ma')
+        d.text((X, yme + 42), 'INFERIOR', font=F(SM, 20), fill=col + (int(255 * ca),), anchor='ma')
+    # título y pastilla de estado
+    tag(d, SECC['gancho'], 150, ph(t, 0.1, 0.6) * oa)
+    def pill(txt, col, a_):
+        if a_ <= 0: return
+        bb = d.textbbox((W // 2, 232), txt, font=F(SM, 26), anchor='mm')
+        d.rounded_rectangle([bb[0] - 30, 199, bb[2] + 30, 265], radius=33, fill=PILL + (int(200 * a_),), outline=col + (int(255 * a_),), width=3)
+        d.text((W // 2, 232), txt, font=F(SM, 26), fill=col + (int(255 * a_),), anchor='mm')
+    a0 = ph(t, 0.2, 0.6) * oa; f1 = ph(s1, 0.4, 0.6); f2 = ph(s2, 0.4, 0.6)
+    pill('CON DIENTES', WH, a0 * (1 - f1)); pill('SIN DIENTES', WH, a0 * f1 * (1 - f2)); pill('AÑOS SIN DIENTES', AMB, a0 * f2)
+    d.text((W // 2, PERF_Y0 + g['h'] - 30), 'Caso avanzado · imagen ilustrativa', font=F(SM, 20), fill=SUBC + (int(220 * f2 * oa),), anchor='ma')
+    if 'doctor.png' not in DOC_SRC:   # aviso de simulación mientras no hay vídeo del doctor
+        d.rounded_rectangle([250, 48, 830, 92], radius=22, fill=PILL + (int(210 * da),))
+        d.text((W // 2, 70), 'SIMULACIÓN · VÍDEO POR GRABAR', font=F(SM, 20), fill=AMB + (int(255 * da),), anchor='mm')
+    return im.convert('RGB')
 
 def frame_solucion(t):
     lt = t - T_SOL
@@ -420,7 +531,7 @@ def frame_solucion(t):
     label(d, (XM + 32, 940), (860, 1135), 'IMPLANTE', 'transmite la fuerza al hueso', AMB, ph(t, P(18, 0.4), P(18, 0.9)))
     label(d, (XM - 150, CREST), (230, 1135), 'HUESO', 'se conserva mejor', WH, ph(t, P(19, 0.3), P(19, 0.8)))
     base = BG.copy().convert('RGBA'); base.alpha_composite(ov.resize((W, HH), Image.LANCZOS))
-    dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
+    base = base.convert('RGB'); dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
     tag(dd, SECC['solucion'], 150, a0)
     legend(dd, [('REPONER A TIEMPO', 'ayuda a que no se muevan', WH, P(17, 0.1)),
                 ('IMPLANTE', 'estimula el hueso, como la raíz', AMB, P(18, 0.3)),
@@ -468,7 +579,13 @@ def frame(t):
             nb = TIEMPOS[i + 1][0] if i + 1 < len(TIEMPOS) else b + 0.4
             hold = min(nb, b + 0.35)
             if a - 0.05 <= t < hold:
-                caption(im, GUION[i][1], min(ph(t, a - 0.05, a + 0.2), 1 - ph(t, hold - 0.2, hold))); break
+                txt = GUION[i][1]
+                if len(txt) > 56:   # frase larga: dos subtítulos seguidos, repartidos por caracteres
+                    ws = txt.split(); cut = min(range(1, len(ws)), key=lambda k: abs(len(' '.join(ws[:k])) - len(txt) / 2))
+                    p1, p2 = ' '.join(ws[:cut]), ' '.join(ws[cut:]); tm = a + (b - a) * len(p1) / len(txt)
+                    if t < tm: txt, hold = p1, tm
+                    else: txt, a = p2, tm
+                caption(im, txt, min(ph(t, a - 0.05, a + 0.2), 1 - ph(t, hold - 0.2, hold))); break
     return im
 
 # ------------------------------------------------------------------ portada
