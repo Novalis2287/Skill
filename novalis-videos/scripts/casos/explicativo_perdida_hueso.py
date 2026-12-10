@@ -663,7 +663,8 @@ if __name__ == '__main__':
         n = 4; step = (N + n - 1) // n
         ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * step), str(min(N, (i + 1) * step))]) for i in range(n)]
         for p in ps: p.wait()
-        out = os.path.join(SAL, NOMBRE + '.mp4'); voz = os.path.join(SAL, 'voz.wav')
+        sim = os.path.exists(PERF_SRC) or 'doctor.png' not in DOC_SRC   # imagen sin derechos confirmados o doctor provisional
+        out = os.path.join(SAL, NOMBRE + ('_simulacion' if sim else '') + '.mp4'); voz = os.path.join(SAL, 'voz.wav')
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
         if os.path.exists(voz) and os.path.exists(TJ): cmd += ['-i', voz, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest']
         cmd += ['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '15',

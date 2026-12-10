@@ -1,96 +1,92 @@
 1
-00:00:00,600 --> 00:00:04,186
-¿Te han sacado una muela y no la has repuesto?
+00:00:00,600 --> 00:00:05,257
+¿Sabías que perder dientes puede cambiar la forma de tu cara?
 
 2
-00:00:04,336 --> 00:00:07,493
-Esto es lo que suele pasarle a tu hueso.
+00:00:05,407 --> 00:00:09,279
+Con los años, sin reponerlos, puede llegar a esto.
 
 3
-00:00:07,643 --> 00:00:12,014
-Soy el Dr. Martín Aguirre y te lo explico paso a paso.
+00:00:09,429 --> 00:00:13,300
+Soy el Dr. Martín Aguirre y te explico por qué.
 
 4
-00:00:12,614 --> 00:00:16,129
-Cada diente está sujeto al hueso por su raíz.
+00:00:13,900 --> 00:00:15,986
+Todo empieza en el hueso.
 
 5
-00:00:16,279 --> 00:00:19,936
-Al masticar, la raíz transmite fuerza al hueso,
+00:00:16,136 --> 00:00:19,650
+Cada diente está sujeto al hueso por su raíz.
 
 6
-00:00:19,886 --> 00:00:22,829
-y ese estímulo es lo que lo mantiene.
+00:00:19,800 --> 00:00:23,457
+Al masticar, la raíz transmite fuerza al hueso,
 
 7
-00:00:23,429 --> 00:00:26,729
-Cuando se extrae una pieza y no se repone,
+00:00:23,407 --> 00:00:26,350
+y ese estímulo es lo que lo mantiene.
 
 8
-00:00:26,679 --> 00:00:29,479
-ese hueso deja de recibir estímulo.
+00:00:26,950 --> 00:00:30,250
+Cuando se extrae una pieza y no se repone,
 
 9
-00:00:30,079 --> 00:00:32,307
-Y poco a poco se reabsorbe:
+00:00:30,200 --> 00:00:33,000
+ese hueso deja de recibir estímulo.
 
 10
-00:00:32,257 --> 00:00:34,271
-pierde altura y anchura.
+00:00:33,600 --> 00:00:35,829
+Y poco a poco se reabsorbe:
 
 11
-00:00:34,421 --> 00:00:38,793
-Los cambios suelen ser más rápidos en los primeros meses.
+00:00:35,779 --> 00:00:37,793
+pierde altura y anchura.
 
 12
-00:00:39,393 --> 00:00:43,621
-Además, los dientes vecinos se inclinan hacia el hueco,
+00:00:37,943 --> 00:00:42,314
+Los cambios suelen ser más rápidos en los primeros meses.
 
 13
-00:00:43,571 --> 00:00:46,300
-y el de enfrente puede ir bajando.
+00:00:42,914 --> 00:00:47,143
+Además, los dientes vecinos se inclinan hacia el hueco,
 
 14
-00:00:46,900 --> 00:00:49,986
-Con el tiempo, la mordida se desajusta.
+00:00:47,093 --> 00:00:49,821
+y el de enfrente puede ir bajando.
 
 15
-00:00:50,136 --> 00:00:53,150
-Y si más adelante quieres un implante,
+00:00:50,421 --> 00:00:53,507
+Con el tiempo, la mordida se desajusta.
 
 16
-00:00:53,100 --> 00:00:56,543
-puede faltar hueso y hacer falta un injerto.
+00:00:53,657 --> 00:00:56,671
+Y si más adelante quieres un implante,
 
 17
-00:00:57,143 --> 00:01:01,157
-Cuando faltan varias piezas, la cara pierde soporte:
+00:00:56,621 --> 00:01:00,064
+puede faltar hueso y hacer falta un injerto.
 
 18
-00:01:01,107 --> 00:01:05,121
-los labios se hunden y el tercio inferior se acorta.
-
-19
-00:01:05,721 --> 00:01:10,521
+00:01:00,664 --> 00:01:05,464
 Reponer la pieza a tiempo ayuda a que los dientes no se muevan.
 
-20
-00:01:10,671 --> 00:01:14,543
+19
+00:01:05,614 --> 00:01:09,486
 Y un implante, además, ayuda a conservar el hueso,
 
-21
-00:01:14,493 --> 00:01:18,579
+20
+00:01:09,436 --> 00:01:13,521
 porque vuelve a transmitirle la fuerza, como la raíz.
 
-22
-00:01:18,729 --> 00:01:22,243
+21
+00:01:13,671 --> 00:01:17,186
 Cada caso es diferente: lo valoramos contigo.
 
-23
-00:01:22,843 --> 00:01:26,571
+22
+00:01:17,786 --> 00:01:21,514
 ¿Te gustaría ver cómo podría cambiar tu sonrisa?
 
-24
-00:01:26,721 --> 00:01:31,593
+23
+00:01:21,664 --> 00:01:26,536
 Llámanos al 681 366 800.
 
