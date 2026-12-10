@@ -1,7 +1,7 @@
 # Pérdida de hueso tras extraer una pieza — guion, voz y validación
 
 Vídeo explicativo sin paciente, estilo «casos clínicos» (línea Visualait, ver
-`references/estilo-casos-clinicos.md`). 1080×1920, 30 fps, ~94 s con tiempos estimados.
+`references/estilo-casos-clinicos.md`). 1080×1920, 30 fps, ~102 s con tiempos estimados.
 No usa fotos de pacientes.
 
 Montaje: `scripts/casos/explicativo_perdida_hueso.py` (todo en un script: guion, tiempos,
@@ -11,14 +11,13 @@ esquemas, subtítulos, cierre, portada y voz).
 
 | Sección (título) | Qué se ve | Voz |
 |---|---|---|
-| PÉRDIDA DE HUESO | Adelanto: el esquema tal y como queda años después (hueco, hueso hundido, dientes inclinados) con anillo ámbar y etiqueta «HUESO PERDIDO». Pastilla «SI NO SE REPONE LA PIEZA» → «DR. MARTÍN AGUIRRE». | ¿Te han sacado una muela y no la has repuesto? Esto es lo que suele pasarle a tu hueso. Soy el doctor Martín Aguirre y te lo explico paso a paso. |
-| EL DIENTE Y SU HUESO | Esquema sano: hueso, encía, 3 molares arriba y abajo con raíces. Etiquetas HUESO, RAÍZ, ENCÍA. Flechas y ondas ámbar de ESTÍMULO al masticar. | Cada diente está sujeto al hueso por su raíz. Al masticar, la raíz transmite fuerza al hueso, y ese estímulo es lo que lo mantiene. |
+| PÉRDIDA DE HUESO | Pantalla partida. Arriba, los 3 perfiles se transforman (morphing) con la mandíbula dibujada que se reduce en ámbar y la cota del tercio inferior; pastillas FALTA UNA PIEZA → FALTAN VARIAS → SIN DIENTES; «Caso avanzado · imagen ilustrativa». Abajo, el doctor sobre el gabinete difuminado. Zoom a la mandíbula como puente. | ¿Sabías que perder dientes puede cambiar la forma de tu cara? Las arrugas son cosa de la edad. Esto no: es el hueso que se pierde cuando faltan dientes. Soy el doctor Martín Aguirre y te explico por qué. |
+| EL DIENTE Y SU HUESO | Esquema sano: hueso, encía, 3 molares arriba y abajo con raíces. Etiquetas HUESO, RAÍZ, ENCÍA. Flechas y ondas ámbar de ESTÍMULO al masticar. | Todo empieza en el hueso. Cada diente está sujeto al hueso por su raíz. Al masticar, la raíz transmite fuerza al hueso, y ese estímulo es lo que lo mantiene. |
 | LA EXTRACCIÓN | La muela central sube y desaparece; queda el alveolo discontinuo. Cadena: ① SIN ESTÍMULO. | Cuando se extrae una pieza y no se repone, ese hueso deja de recibir estímulo. |
 | EL HUESO SE REABSORBE | La cresta baja despacio; línea discontinua del nivel original y cota ámbar. ② EL HUESO SE REABSORBE. | Y poco a poco se reabsorbe: pierde altura y anchura. Los cambios suelen ser más rápidos en los primeros meses. |
-| LOS DIENTES SE MUEVEN | Vecinos se inclinan hacia el hueco y la muela de enfrente baja (en ámbar, con su posición original discontinua). ③ LOS DIENTES SE MUEVEN. | Además, los dientes vecinos se inclinan hacia el hueco, y el de enfrente puede ir bajando. |
+| LOS DIENTES SE MUEVEN | Vecinos se inclinan hacia el hueco y el molar superior baja (en ámbar, con su posición original discontinua y etiqueta MOLAR SUPERIOR). ③ LOS DIENTES SE MUEVEN. | Además, los dientes vecinos se inclinan hacia el hueco, y el molar superior puede ir bajando. |
 | LAS CONSECUENCIAS | Plano oclusal de referencia discontinuo + polilínea ámbar irregular ④. Implante discontinuo que no cabe y zona de injerto ámbar ⑤. | Con el tiempo, la mordida se desajusta. Y si más adelante quieres un implante, puede faltar hueso y hacer falta un injerto. |
-| CUANDO FALTAN VARIAS PIEZAS | Perfil facial con tercios discontinuos: la mandíbula sube y avanza, los labios se hunden, el tercio inferior (cota ámbar) se acorta. «Esquema ilustrativo». | Cuando faltan varias piezas, la cara pierde soporte: los labios se hunden y el tercio inferior se acorta. |
-| ¿QUÉ PODEMOS HACER? | Esquema sano con implante (ámbar) y corona en el hueco; el estímulo vuelve al hueso. Leyenda: REPONER A TIEMPO · IMPLANTE · VALORACIÓN INDIVIDUAL. | Reponer la pieza a tiempo ayuda a que los dientes no se muevan. Y un implante, además, ayuda a conservar el hueso, porque vuelve a transmitirle la fuerza, como la raíz. Cada caso es diferente: lo valoramos contigo. |
+| ¿QUÉ PODEMOS HACER? | Implante (ámbar) con corona y estímulo que vuelve al hueso; después, el implante se cambia por una dentadura removible apoyada en la encía, con flechas de presión, y el hueso baja. Leyenda: REPONER A TIEMPO · DIENTES O IMPLANTES · DENTADURA REMOVIBLE · VALORACIÓN INDIVIDUAL. | Reponer la pieza a tiempo ayuda a que los dientes no se muevan. Pero el hueso solo se mantiene si recibe la fuerza al masticar: con tus propios dientes o con implantes, que la transmiten como la raíz. En cambio, las dentaduras removibles no lo estimulan y aceleran su pérdida. Cada caso es diferente: lo valoramos contigo. |
 | Cierre | Logo blanco, pregunta, 681 · 366 · 800 en Anton ámbar (de tres en tres, con zoom y segundo pulso), aviso legal. | ¿Te gustaría ver cómo podría cambiar tu sonrisa? Llámanos al seis, ocho, uno, tres, seis, seis, ocho, cero, cero. |
 
 ## Texto para ElevenLabs (un solo audio)
@@ -35,17 +34,22 @@ En `texto-elevenlabs.txt` (se regenera con `--texto-voz`). Voz «Martín 5» de 
 
 ## Validación clínica antes de publicar
 
-El doctor debe confirmar cada frase. Nada está marcado como confirmado todavía.
+**Confirmado por el doctor:**
 
-- [ ] «Al masticar, la raíz transmite fuerza al hueso, y ese estímulo es lo que lo mantiene» (explicación simplificada de la reabsorción por falta de carga funcional).
-- [ ] «Pierde altura y anchura» y «los cambios suelen ser más rápidos en los primeros meses» (la literatura describe la mayor reabsorción en los primeros 3–12 meses; no se da ninguna cifra en el vídeo).
-- [ ] «Los dientes vecinos se inclinan hacia el hueco, y el de enfrente puede ir bajando» (migración y extrusión; no ocurre en todos los casos).
-- [ ] «La mordida se desajusta».
-- [ ] «Puede faltar hueso y hacer falta un injerto».
-- [ ] «Cuando faltan varias piezas, la cara pierde soporte: los labios se hunden y el tercio inferior se acorta» (pérdida de dimensión vertical; dibujo exagerado para que se vea).
-- [ ] «Un implante ayuda a conservar el hueso, porque vuelve a transmitirle la fuerza» (formulado como «ayuda», no como garantía).
-- [ ] Esquemas: proporciones de raíces, encía y cresta son ilustrativas, no anatómicas.
+- [x] El hueso solo se mantiene con el estímulo de la masticación, con dientes propios o con implantes; las dentaduras removibles aceleran su pérdida.
+- [x] Al perder un molar, el molar superior antagonista baja (cae) hacia el hueco. El resto de la explicación de los movimientos es correcta.
+
+**Pendiente de confirmar:**
+
+- [ ] «Las arrugas son cosa de la edad. Esto no: es el hueso que se pierde cuando faltan dientes» (se refiere a este cambio concreto del perfil, no a todo el envejecimiento facial).
+- [ ] «Al masticar, la raíz transmite fuerza al hueso, y ese estímulo es lo que lo mantiene».
+- [ ] «Pierde altura y anchura» y «los cambios suelen ser más rápidos en los primeros meses» (no se da ninguna cifra en el vídeo).
+- [ ] «La mordida se desajusta» y «puede faltar hueso y hacer falta un injerto».
+- [ ] Mandíbula dibujada sobre el perfil (con dientes / sin dientes): contorno ilustrativo, no anatómico.
+- [ ] Esquemas: proporciones de raíces, encía, cresta y dentadura removible son ilustrativas.
+- [ ] Imagen de los 3 perfiles: licencia de uso y versión en alta resolución.
 
 Normativa (`references/normativa.md`): sin cifras, sin promesas, lenguaje condicional,
 aviso legal en el cierre y en el texto de la publicación. Sin pacientes: no hace falta
-consentimiento.
+consentimiento. La imagen de los perfiles y los renders de simulación están fuera del repositorio
+hasta confirmar sus derechos.

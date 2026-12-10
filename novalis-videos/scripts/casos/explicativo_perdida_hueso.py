@@ -81,13 +81,14 @@ GUION = [
     ('reabsorcion', 'pierde altura y anchura.', None),
     ('reabsorcion', 'Los cambios suelen ser más rápidos en los primeros meses.', None),
     ('mueven', 'Además, los dientes vecinos se inclinan hacia el hueco,', None),
-    ('mueven', 'y el de enfrente puede ir bajando.', None),
+    ('mueven', 'y el molar superior puede ir bajando.', None),
     ('consecuencias', 'Con el tiempo, la mordida se desajusta.', None),
     ('consecuencias', 'Y si más adelante quieres un implante,', None),
     ('consecuencias', 'puede faltar hueso y hacer falta un injerto.', None),
     ('solucion', 'Reponer la pieza a tiempo ayuda a que los dientes no se muevan.', None),
-    ('solucion', 'Y un implante, además, ayuda a conservar el hueso,', None),
-    ('solucion', 'porque vuelve a transmitirle la fuerza, como la raíz.', None),
+    ('solucion', 'Pero el hueso solo se mantiene si recibe la fuerza al masticar:', None),
+    ('solucion', 'con tus propios dientes o con implantes, que la transmiten como la raíz.', None),
+    ('solucion', 'En cambio, las dentaduras removibles no lo estimulan y aceleran su pérdida.', None),
     ('solucion', 'Cada caso es diferente: lo valoramos contigo.', None),
     ('cierre', '¿Te gustaría ver cómo podría cambiar tu sonrisa?', None),
     ('cierre', 'Llámanos al 681 366 800.', 'Llámanos al seis, ocho, uno, tres, seis, seis, ocho, cero, cero.'),
@@ -306,6 +307,24 @@ def dientes(d, st, a0):
         crown = [(XM + x, y) for x, y in LOWER[:13]]
         pline(d, catmull(crown, False), WH, a0 * cr, 4)
         pline(d, [(XM - 78, 792), (XM + 78, 792)], WH, a0 * cr * 0.8, 3)
+    # --- dentadura removible: base apoyada en la encía, diente postizo y ganchos en los vecinos
+    den = st.get('den', 0)
+    if den > 0:
+        gl = [(x, crest_y(x, res) - 26 + 6 * res * bump(x)) for x in range(XM - 178, XM + 179, 6)]
+        top = [(x, y - 42) for x, y in gl]
+        sad = gl + top[::-1]
+        d.polygon([S(p) for p in sad], fill=(255, 255, 255, A(a0 * den * 0.16)))
+        pline(d, sad + [sad[0]], WH, a0 * den, 4)
+        cy0 = crest_y(XM, res) - 26 + 6 * res - 42
+        crown = [(XM + x, y - 792 + cy0) for x, y in LOWER[:13]]
+        pline(d, catmull(crown, False), WH, a0 * den, 4)
+        for cx, sg in ((XL, 1), (XR, -1)):   # ganchos
+            pline(d, catmull([(cx + 100 * sg, 700), (cx + 70 * sg, 735), (cx + 10 * sg, 745)], False, 6), WH, a0 * den * 0.9, 3)
+        pr = st.get('press', 0)
+        if pr > 0:
+            for x in (XM - 140, XM + 140):
+                yb = crest_y(x, res) - 75
+                arrow(d, (x, yb - 70), (x, yb), AMB, a0 * pr, 5, 16)
     # --- estímulo: flechas ámbar en las raíces y ondas en el hueso
     stim = st.get('stim', 0)
     if stim > 0:
@@ -387,6 +406,8 @@ def frame_esquema(t):
                 dpath(d, region + [region[0]], AMB, g, 3, 10, 7)
                 label(d, (XM + 120, CREST + 30), (840, 1135), 'INJERTO', 'si falta hueso', AMB, ph(t, P(17, 0.4), P(17, 0.8)))
             badge(d, (XM + 230, CREST + 40), 5, 26, AMB, g)
+        label(d, (XM + 70, 470 + 62 * extr), (860, 255), 'MOLAR SUPERIOR', 'baja hacia el hueco', AMB,
+              ph(t, P(14, 0.3), P(14, 0.7)) * (1 - ph(t, P(15, 0.0), P(15, 0.3))))
         if P(10, 0.0) < t:
             label(d, (XM - 120, crest_y(XM - 120, res)), (260, 1135), 'MENOS HUESO', 'altura y anchura', AMB,
                   ph(t, P(11, 0.0), P(11, 0.5)) * (1 - ph(t, P(13, 0.0), P(13, 0.3))))
@@ -562,20 +583,27 @@ def frame_solucion(t):
     lt = t - T_SOL
     ov = Image.new('RGBA', (W * K, HH * K)); d = ImageDraw.Draw(ov)
     a0 = ph(lt, 0, 0.5)
-    imp = ph(t, P(19, 0.0), P(19, 0.6)); crown = ph(t, P(19, 0.5), P(19, 1.0))
-    stim = ph(t, P(20, 0.2), P(20, 0.6))
-    st = dict(ext=1, res=0, tilt=0, extr=0, imp=imp, crown=crown, stim=stim, t=t, bite=1)
+    sw = ph(t, P(21, 0.0), P(21, 0.25))                 # implante -> dentadura removible
+    imp = ph(t, P(19, 0.3), P(19, 0.9)) * (1 - sw); crown = ph(t, P(19, 0.8), P(20, 0.1)) * (1 - sw)
+    stim = ph(t, P(20, 0.2), P(20, 0.6)) * (1 - sw)
+    den = ph(t, P(21, 0.15), P(21, 0.4)); press = ph(t, P(21, 0.35), P(21, 0.55))
+    res = 0.85 * ph(t, P(21, 0.5), P(22, 0.4))
+    st = dict(ext=1, res=res, tilt=0, extr=0, imp=imp, crown=crown, stim=stim, t=t, bite=1, den=den, press=press,
+              ghost_crest=ph(res, 0.05, 0.3))
     dientes(d, st, a0)
     keep = ph(t, P(18, 0.3), P(18, 0.8))
     for cx in (XL, XR): dring(d, (cx, 700), 120, 120, WH, keep * (1 - ph(t, P(19, 0), P(19, 0.3))), 4, 40)
-    label(d, (XM + 32, 940), (860, 1135), 'IMPLANTE', 'transmite la fuerza al hueso', AMB, ph(t, P(19, 0.4), P(19, 0.9)))
-    label(d, (XM - 150, CREST), (230, 1135), 'HUESO', 'se conserva mejor', WH, ph(t, P(20, 0.3), P(20, 0.8)))
+    label(d, (XM + 32, 940), (860, 1135), 'IMPLANTE', 'transmite la fuerza al hueso', AMB, ph(t, P(20, 0.0), P(20, 0.4)) * (1 - sw))
+    label(d, (XM - 150, CREST), (230, 1135), 'HUESO', 'se mantiene', WH, ph(t, P(20, 0.3), P(20, 0.7)) * (1 - sw))
+    label(d, (XM + 140, crest_y(XM + 140, res) - 50), (840, 1135), 'DENTADURA REMOVIBLE', 'no estimula el hueso', AMB, ph(t, P(21, 0.2), P(21, 0.5)))
+    label(d, (XM - 110, crest_y(XM - 110, res)), (240, 1135), 'HUESO', 'se pierde antes', AMB, ph(t, P(21, 0.6), P(21, 0.9)))
     base = BG.copy().convert('RGBA'); base.alpha_composite(ov.resize((W, HH), Image.LANCZOS))
     base = base.convert('RGB'); dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
     tag(dd, SECC['solucion'], 150, a0)
     legend(dd, [('REPONER A TIEMPO', 'ayuda a que no se muevan', WH, P(18, 0.1)),
-                ('IMPLANTE', 'estimula el hueso, como la raíz', AMB, P(19, 0.3)),
-                ('VALORACIÓN INDIVIDUAL', 'cada caso es diferente', WH, P(21, 0.0))], 1290, t, 92)
+                ('DIENTES O IMPLANTES', 'mantienen el hueso al masticar', AMB, P(19, 0.6)),
+                ('DENTADURA REMOVIBLE', 'acelera la pérdida de hueso', AMB, P(21, 0.3)),
+                ('VALORACIÓN INDIVIDUAL', 'cada caso es diferente', WH, P(22, 0.0))], 1270, t, 88)
     return base.convert('RGB')
 
 LOGO = Image.open(os.path.join(RAIZ, 'assets/logo-blanco.png')).convert('RGBA')
@@ -590,7 +618,7 @@ def frame_cierre(t):
     d.text((W // 2, 890), 'podría cambiar tu sonrisa?', font=fCap, fill=WH + (int(255 * a2),), anchor='ma')
     fN = F('Anton-Regular.woff', 120); grs = ['681', '366', '800']; gap = 34
     bbs = [d.textbbox((0, 0), g, font=fN) for g in grs]; ws = [b[2] - b[0] for b in bbs]; x = (W - sum(ws) - gap * 2) / 2
-    t_ph = P(23, 0.0) - T_CIERRE  # las cifras entran cuando la voz dice el teléfono
+    t_ph = P(24, 0.0) - T_CIERRE  # las cifras entran cuando la voz dice el teléfono
     for i, (g, wg) in enumerate(zip(grs, ws)):
         t0 = t_ph + 0.2 + 0.9 * i; ag = ph(lt, t0, t0 + 0.25)
         if ag <= 0: x += wg + gap; continue
