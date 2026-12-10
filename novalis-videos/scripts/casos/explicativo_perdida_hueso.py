@@ -430,6 +430,11 @@ PERF_S = 2.45; PERF_X0 = (W - int(PERF_W * PERF_S)) // 2; PERF_Y0 = 205
 SN_Y = (92, 94, 100); ME_Y = (272, 271, 257)                    # subnasal y mentón en cada panel
 DOC_SRC = os.path.join(SAL, 'src/doctor.png') if os.path.exists(os.path.join(SAL, 'src/doctor.png')) else os.path.join(RAIZ, 'assets/presentador-silueta.png')
 _G = {}
+# Pantalla partida: por debajo de CORTE_Y el doctor lleva otro fondo; la parte de arriba de su
+# cabeza sobresale sobre el azul.
+CORTE_Y = 1190
+FONDO_DOC = os.environ.get('FONDO_DOC', 'fondo-4-despacho-desenfocado')
+FONDO_DOC_Y = int(os.environ.get('FONDO_DOC_Y', '560'))   # qué franja del fondo 1080×1920 se ve
 
 def _gancho_init():
     if _G: return _G
@@ -450,6 +455,8 @@ def _gancho_init():
     fl = lambda a_, b_: cv2.calcOpticalFlowFarneback(a_, b_, None, 0.5, 5, 41, 6, 7, 1.5, 0)
     _G.update(np=np, cv2=cv2, rgba=rgba, w=w, h=h, gx=xx, gy=yy,
               F=[(fl(gray[0], gray[1]), fl(gray[1], gray[0])), (fl(gray[1], gray[2]), fl(gray[2], gray[1]))])
+    fb = Image.open(os.path.join(RAIZ, 'fondos-croma', FONDO_DOC + '.png')).convert('RGB')
+    _G['fondo'] = fb.crop((0, FONDO_DOC_Y, W, FONDO_DOC_Y + H - CORTE_Y))
     doc = Image.open(DOC_SRC).convert('RGBA'); dw = 640
     _G['doc'] = doc.resize((dw, int(doc.height * dw / doc.width)), Image.LANCZOS)
     return _G
@@ -483,6 +490,9 @@ def frame_gancho(t):
     # doctor (provisional: foto fija hasta tener el vídeo)
     da = 1 - ph(t, P(2, 1.0) - 0.3, T_DIENTE)
     doc = g['doc']; dz = 1 + 0.02 * ph(t, 0, T_DIENTE)
+    fo = g['fondo'].copy().convert('RGBA')
+    if da < 1: fo.putalpha(int(255 * da))
+    im.alpha_composite(fo, (0, CORTE_Y))
     dd_ = doc.resize((int(doc.width * dz), int(doc.height * dz)), Image.LANCZOS)
     if da < 1: dd_.putalpha(dd_.getchannel('A').point(lambda v: int(v * da)))
     im.alpha_composite(dd_, ((W - dd_.width) // 2, 1030 + int((1 - da) * 40)))
