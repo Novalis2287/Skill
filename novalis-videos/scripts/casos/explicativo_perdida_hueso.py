@@ -47,12 +47,13 @@ for y in range(H):
 SECC = {
     'gancho': 'PÉRDIDA DE HUESO', 'diente': 'EL DIENTE Y SU HUESO', 'extraccion': 'LA EXTRACCIÓN',
     'reabsorcion': 'EL HUESO SE REABSORBE', 'mueven': 'LOS DIENTES SE MUEVEN', 'consecuencias': 'LAS CONSECUENCIAS',
-    'varias': 'CUANDO FALTAN VARIAS PIEZAS', 'solucion': '¿QUÉ PODEMOS HACER?', 'cierre': '',
+'solucion': '¿QUÉ PODEMOS HACER?', 'cierre': '',
 }
 GUION = [
-    ('gancho', '¿Te han sacado una muela y no la has repuesto?', None),
-    ('gancho', 'Esto es lo que suele pasarle a tu hueso.', None),
-    ('gancho', 'Soy el Dr. Martín Aguirre y te lo explico paso a paso.', 'Soy el doctor Martín Aguirre y te lo explico paso a paso.'),
+    ('gancho', '¿Sabías que perder dientes puede cambiar la forma de tu cara?', None),
+    ('gancho', 'Con los años, sin reponerlos, puede llegar a esto.', None),
+    ('gancho', 'Soy el Dr. Martín Aguirre y te explico por qué.', 'Soy el doctor Martín Aguirre y te explico por qué.'),
+    ('diente', 'Todo empieza en el hueso.', None),
     ('diente', 'Cada diente está sujeto al hueso por su raíz.', None),
     ('diente', 'Al masticar, la raíz transmite fuerza al hueso,', None),
     ('diente', 'y ese estímulo es lo que lo mantiene.', None),
@@ -66,8 +67,6 @@ GUION = [
     ('consecuencias', 'Con el tiempo, la mordida se desajusta.', None),
     ('consecuencias', 'Y si más adelante quieres un implante,', None),
     ('consecuencias', 'puede faltar hueso y hacer falta un injerto.', None),
-    ('varias', 'Cuando faltan varias piezas, la cara pierde soporte:', None),
-    ('varias', 'los labios se hunden y el tercio inferior se acorta.', None),
     ('solucion', 'Reponer la pieza a tiempo ayuda a que los dientes no se muevan.', None),
     ('solucion', 'Y un implante, además, ayuda a conservar el hueso,', None),
     ('solucion', 'porque vuelve a transmitirle la fuerza, como la raíz.', None),
@@ -94,11 +93,10 @@ def P(i, f=0.0):
 def SEC_INI(sec): return P([g[0] for g in GUION].index(sec))
 
 T_DIENTE = SEC_INI('diente') - 0.25
-T_VARIAS = SEC_INI('varias') - 0.25
 T_SOL = SEC_INI('solucion') - 0.25
 T_CIERRE = SEC_INI('cierre') - 0.3
 END = TIEMPOS[-1][1] + 3.2
-FADES = [T_DIENTE, T_VARIAS, T_SOL, T_CIERRE]
+FADES = [T_DIENTE, T_SOL, T_CIERRE]
 
 # ------------------------------------------------------------------ dibujo con supermuestreo
 K = 2
@@ -318,39 +316,39 @@ def frame_esquema(t):
     else:
         a0 = 1.0
         # tiempos de cada cambio
-        ext = ph(t, P(6, 0.25), P(7, 0.2))
-        res = ph(t, P(8, 0.0), P(10, 1.0))
-        tilt = ph(t, P(11, 0.2), P(11, 1.0) + 0.6)
-        extr = ph(t, P(12, 0.1), P(12, 1.0) + 0.4)
-        stim = ph(t, P(4, 0.3), P(4, 0.6)) * (1 - ph(t, P(6, 0.1), P(6, 0.4)))
+        ext = ph(t, P(7, 0.25), P(8, 0.2))
+        res = ph(t, P(9, 0.0), P(11, 1.0))
+        tilt = ph(t, P(12, 0.2), P(12, 1.0) + 0.6)
+        extr = ph(t, P(13, 0.1), P(13, 1.0) + 0.4)
+        stim = ph(t, P(5, 0.3), P(5, 0.6)) * (1 - ph(t, P(7, 0.1), P(7, 0.4)))
         st = dict(ext=ext, res=res, tilt=tilt, extr=extr, stim=stim, t=t, bite=1,
-                  socket=ph(t, P(6, 0.6), P(7, 0.0)), ghost=ph(t, P(11, 0.3), P(11, 0.8)),
-                  ghost_crest=ph(t, P(8, 0.3), P(8, 0.8)), hl_tilt=ph(t, P(11, 0.2), P(11, 0.3)) * (1 - ph(t, P(13, 0), P(13, 0.1))),
-                  hl_extr=ph(t, P(12, 0.1), P(12, 0.2)) * (1 - ph(t, P(13, 0), P(13, 0.1))))
+                  socket=ph(t, P(7, 0.6), P(8, 0.0)), ghost=ph(t, P(12, 0.3), P(12, 0.8)),
+                  ghost_crest=ph(t, P(9, 0.3), P(9, 0.8)), hl_tilt=ph(t, P(12, 0.2), P(12, 0.3)) * (1 - ph(t, P(14, 0), P(14, 0.1))),
+                  hl_extr=ph(t, P(13, 0.1), P(13, 0.2)) * (1 - ph(t, P(14, 0), P(14, 0.1))))
         dientes(d, st, a0)
         # etiquetas de la sección «el diente y su hueso»
-        out2 = 1 - ph(t, P(6, 0.0), P(6, 0.3))
-        label(d, (XL - 45, 1000), (190, 1135), 'RAÍZ', 'sujeta el diente', WH, ph(t, P(3, 0.7), P(3, 1.0)) * out2)
-        label(d, (XL + 140, 1080), (W // 2 + 30, 1135), 'HUESO', 'rodea la raíz', WH, ph(t, P(3, 0.35), P(3, 0.65)) * out2)
-        label(d, (XR + 120, CREST - 20), (880, 1135), 'ENCÍA', 'cubre el hueso', WH, ph(t, P(3, 0.85), P(3, 1.0) + 0.3) * out2)
-        label(d, (XM + 100, 930), (W // 2, 1135), 'ESTÍMULO', 'al masticar', AMB, ph(t, P(5, 0.0), P(5, 0.4)) * out2 if t > P(5, 0) else 0)
+        out2 = 1 - ph(t, P(7, 0.0), P(7, 0.3))
+        label(d, (XL - 45, 1000), (190, 1135), 'RAÍZ', 'sujeta el diente', WH, ph(t, P(4, 0.7), P(4, 1.0)) * out2)
+        label(d, (XL + 140, 1080), (W // 2 + 30, 1135), 'HUESO', 'rodea la raíz', WH, ph(t, P(4, 0.35), P(4, 0.65)) * out2)
+        label(d, (XR + 120, CREST - 20), (880, 1135), 'ENCÍA', 'cubre el hueso', WH, ph(t, P(4, 0.85), P(4, 1.0) + 0.3) * out2)
+        label(d, (XM + 100, 930), (W // 2, 1135), 'ESTÍMULO', 'al masticar', AMB, ph(t, P(6, 0.0), P(6, 0.4)) * out2 if t > P(6, 0) else 0)
         # anillos e insignias de la cadena (1..5)
-        b1 = ph(t, P(7, 0.0), P(7, 0.4)) * (1 - ph(t, P(8, 0.6), P(8, 1.0)))
+        b1 = ph(t, P(8, 0.0), P(8, 0.4)) * (1 - ph(t, P(9, 0.6), P(9, 1.0)))
         dring(d, (XM, 930), 110, 130, WH, b1, 4, 44); badge(d, (XM + 150, 1050), 1, 26, WH, b1)
-        b2 = ph(t, P(9, 0.0), P(9, 0.4))
+        b2 = ph(t, P(10, 0.0), P(10, 0.4))
         if res > 0:
             yb = crest_y(XM, res)
             pline(d, [(XM, CREST + 4), (XM, yb - 4)], AMB, b2, 5)
             for yy in (CREST, yb): pline(d, [(XM - 16, yy), (XM + 16, yy)], AMB, b2, 5)
-            badge(d, (XM - 70, (CREST + yb) / 2 + 6), 2, 26, AMB, b2 * (1 - ph(t, P(13, 0.0), P(13, 0.3))))
-        b3 = ph(t, P(11, 0.5), P(11, 0.9)) * (1 - ph(t, P(13, 0.0), P(13, 0.3)))
+            badge(d, (XM - 70, (CREST + yb) / 2 + 6), 2, 26, AMB, b2 * (1 - ph(t, P(14, 0.0), P(14, 0.3))))
+        b3 = ph(t, P(12, 0.5), P(12, 0.9)) * (1 - ph(t, P(14, 0.0), P(14, 0.3)))
         if b3 > 0:
             for cx, sgn in ((XL, 1), (XR, -1)):
                 p = rot((cx + 30 * sgn, 650), (cx, 1000), 9 * sgn)
                 arrow(d, (p[0] - 50 * sgn, p[1] - 70), (p[0] + 25 * sgn, p[1] - 70), AMB, b3, 5, 16)
-            arrow(d, (XM + 140, 300), (XM + 140, 380), AMB, ph(t, P(12, 0.2), P(12, 0.6)) * (1 - ph(t, P(13, 0.0), P(13, 0.3))), 5, 16)
+            arrow(d, (XM + 140, 300), (XM + 140, 380), AMB, ph(t, P(13, 0.2), P(13, 0.6)) * (1 - ph(t, P(14, 0.0), P(14, 0.3))), 5, 16)
             badge(d, (XL - 20, 520), 3, 26, WH, b3)
-        b4 = ph(t, P(13, 0.1), P(13, 0.5)) * (1 - ph(t, P(14, 0.2), P(14, 0.6)))
+        b4 = ph(t, P(14, 0.1), P(14, 0.5)) * (1 - ph(t, P(15, 0.2), P(15, 0.6)))
         if b4 > 0:
             dpath(d, [(110, OCC), (970, OCC)], WH, b4 * 0.85, 3, 14, 10)
             lt_ = lower_tooth(XL, 9 * tilt); rt_ = lower_tooth(XR, -9 * tilt)
@@ -359,21 +357,21 @@ def frame_esquema(t):
             pts = [(130, OCC + 8), (xl - 60, yl + 4), (xl, yl), (XM - 40, OCC + 62 * extr + 6), (XM + 40, OCC + 62 * extr + 6), (xr, yr), (xr + 60, yr + 4), (950, OCC + 8)]
             pline(d, catmull(pts, False, 6), AMB, b4, 6)
             badge(d, (960, OCC - 50), 4, 26, AMB, b4)
-        b5 = ph(t, P(14, 0.4), P(14, 0.9))
+        b5 = ph(t, P(15, 0.4), P(15, 0.9))
         if b5 > 0:
             yb = crest_y(XM, res)
             body = implant_pts(XM, CREST - 10, CREST + 230)
             dpath(d, body + [body[0]], WH, b5 * 0.9, 3, 10, 8)
-            g = ph(t, P(15, 0.1), P(15, 0.6))
+            g = ph(t, P(16, 0.1), P(16, 0.6))
             region = [(x, CREST) for x in range(XM - 175, XM + 176, 10)] + [(x, crest_y(x, res)) for x in range(XM + 175, XM - 176, -10)]
             if g > 0:
                 d.polygon([S(p) for p in region], fill=AMB + (A(g * 0.28),))
                 dpath(d, region + [region[0]], AMB, g, 3, 10, 7)
-                label(d, (XM + 120, CREST + 30), (840, 1135), 'INJERTO', 'si falta hueso', AMB, ph(t, P(15, 0.4), P(15, 0.8)))
+                label(d, (XM + 120, CREST + 30), (840, 1135), 'INJERTO', 'si falta hueso', AMB, ph(t, P(16, 0.4), P(16, 0.8)))
             badge(d, (XM + 230, CREST + 40), 5, 26, AMB, g)
-        if P(8, 0.0) < t:
+        if P(9, 0.0) < t:
             label(d, (XM - 120, crest_y(XM - 120, res)), (260, 1135), 'MENOS HUESO', 'altura y anchura', AMB,
-                  ph(t, P(9, 0.0), P(9, 0.5)) * (1 - ph(t, P(11, 0.0), P(11, 0.3))))
+                  ph(t, P(10, 0.0), P(10, 0.5)) * (1 - ph(t, P(12, 0.0), P(12, 0.3))))
         secs = [g[0] for g in GUION]
         sec = 'diente'
         for i, s in enumerate(secs):
@@ -383,7 +381,7 @@ def frame_esquema(t):
     # título con fundido cruzado al cambiar de sección
     secs_t = [('gancho', 0.0)] + [(s, SEC_INI(s) - 0.25) for s in ('diente', 'extraccion', 'reabsorcion', 'mueven', 'consecuencias')]
     for i, (s, ts) in enumerate(secs_t):
-        te = secs_t[i + 1][1] if i + 1 < len(secs_t) else T_VARIAS
+        te = secs_t[i + 1][1] if i + 1 < len(secs_t) else T_SOL
         a = ph(t, ts, ts + 0.4) * (1 - ph(t, te - 0.2, te + 0.2)) if i else ph(t, 0.1, 0.6) * (1 - ph(t, te - 0.2, te + 0.2))
         tag(dd, SECC[s], 150, a)
     # gancho: pastilla ámbar
@@ -397,87 +395,36 @@ def frame_esquema(t):
             dd.rounded_rectangle([290, 196, 790, 262], radius=33, fill=PILL + (int(200 * ad),), outline=WH + (int(255 * ad),), width=3)
             dd.text((W // 2, 229), 'DR. MARTÍN AGUIRRE', font=F(SM, 26), fill=WH + (int(255 * ad),), anchor='mm')
     else:
-        chain = [('SIN ESTÍMULO', 'el hueso deja de trabajar', WH, P(7, 0.0)),
-                 ('EL HUESO SE REABSORBE', 'pierde altura y anchura', AMB, P(8, 0.0)),
-                 ('LOS DIENTES SE MUEVEN', 'se inclinan y bajan', WH, P(11, 0.0)),
-                 ('MORDIDA DESAJUSTADA', None, WH, P(13, 0.0)),
-                 ('FALTA HUESO PARA UN IMPLANTE', None, AMB, P(15, 0.0))]
+        chain = [('SIN ESTÍMULO', 'el hueso deja de trabajar', WH, P(8, 0.0)),
+                 ('EL HUESO SE REABSORBE', 'pierde altura y anchura', AMB, P(9, 0.0)),
+                 ('LOS DIENTES SE MUEVEN', 'se inclinan y bajan', WH, P(12, 0.0)),
+                 ('MORDIDA DESAJUSTADA', None, WH, P(14, 0.0)),
+                 ('FALTA HUESO PARA UN IMPLANTE', None, AMB, P(16, 0.0))]
         legend(dd, chain, 1240, t, 82)
     return base.convert('RGB')
 
-# ---- perfil facial (varias piezas)
-PERFIL = [(560, 300), (520, 380), (505, 455), (485, 500), (470, 530), (440, 590), (395, 645), (378, 672), (392, 694),
-          (440, 705), (432, 745), (418, 775), (440, 795), (452, 802), (440, 812), (425, 840), (432, 870), (462, 893),
-          (452, 925), (430, 962), (445, 1005), (500, 1035), (600, 1050), (650, 1090), (665, 1200)]
-LIP_U = (10, 11, 12); LIP_L = (14, 15, 16); LOW = range(13, 25)
-
-TMJ = (720, 640)   # articulación: la mandíbula «cierra» girando sobre ella
-
-def perfil_pts(u):
-    """u=0: perfil con dientes; u=1: sin soporte (la mandíbula sube y avanza, los labios se hunden)."""
-    out = []
-    for i, (x, y) in enumerate(PERFIL):
-        p = (x, y)
-        wr = {13: 0.15, 14: 0.35, 15: 0.6, 16: 0.85, 22: 0.45}.get(i, 1.0 if 17 <= i <= 21 else 0.0)
-        if wr: p = rot(p, TMJ, 5.5 * u * wr)
-        if i in LIP_U: p = (p[0] + 14 * u * (1 if i == 11 else 0.6), p[1])
-        if i in LIP_L: p = (p[0] + 16 * u * (1 if i == 15 else 0.6), p[1])
-        out.append(p)
-    return out
-
-def frame_varias(t):
-    lt = t - T_VARIAS
-    ov = Image.new('RGBA', (W * K, HH * K)); d = ImageDraw.Draw(ov)
-    a0 = ph(lt, 0, 0.5)
-    u = ph(t, P(16, 0.5), P(17, 1.0))
-    p0 = perfil_pts(0); p1 = perfil_pts(u)
-    if u > 0: dpath(d, catmull(p0[12:], False, 6), WH, a0 * 0.45 * ph(u, 0, 0.3), 2, 8, 8)
-    pline(d, catmull(p1, False, 8), WH, a0, 4)
-    # ojo, oreja y mandíbula, finos
-    pline(d, catmull([(505, 520), (525, 512), (548, 520)], False, 6), WH, a0 * 0.8, 3)
-    pline(d, catmull([(700, 560), (735, 540), (760, 590), (750, 660), (720, 690)], False, 6), WH, a0 * 0.7, 3)
-    jaw = [rot(p, TMJ, 5.5 * u) for p in [(715, 720), (705, 860), (640, 960), (520, 1000)]]
-    dpath(d, catmull(jaw, False, 6), WH, a0 * 0.6, 3, 10, 8)
-    # tercios faciales
-    yN = 500; ySn = 705; yMe = p1[20][1] + 2
-    for y, col, aa in ((yN, WH, 0.6), (ySn, WH, 0.6), (yMe, AMB if u > 0.05 else WH, 0.9)):
-        dpath(d, [(260, y), (820, y)], col, a0 * aa, 3, 12, 10)
-    if u > 0: dpath(d, [(260, PERFIL[20][1] + 2), (560, PERFIL[20][1] + 2)], WH, a0 * 0.5 * u, 2, 8, 8)
-    X = 230
-    pline(d, [(X, ySn), (X, yMe)], AMB, a0, 4)
-    for y in (ySn, yMe): pline(d, [(X - 14, y), (X + 14, y)], AMB, a0, 4)
-    pline(d, [(X, yN), (X, ySn)], WH, a0 * 0.7, 3)
-    for y in (yN,): pline(d, [(X - 14, y), (X + 14, y)], WH, a0 * 0.7, 3)
-    la = ph(t, P(17, 0.0), P(17, 0.35)); lb = ph(t, P(17, 0.55), P(17, 0.9))
-    dring(d, (p1[13][0], p1[13][1]), 70, 95, WH, la, 4, 40)
-    label(d, (p1[13][0] - 60, p1[13][1]), (800, 760), 'LABIOS', 'pierden soporte', WH, la)
-    label(d, (X + 6, (ySn + yMe) / 2), (300, 1130), 'TERCIO INFERIOR', 'más corto', AMB, lb)
-    base = BG.copy().convert('RGBA'); base.alpha_composite(ov.resize((W, HH), Image.LANCZOS))
-    dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
-    tag(dd, SECC['varias'], 150, a0)
-    legend(dd, [('MENOS SOPORTE', 'los labios se hunden', WH, P(17, 0.0)),
-                ('TERCIO INFERIOR MÁS CORTO', 'la cara pierde altura', AMB, P(17, 0.55))], 1290, t, 92)
-    dd.text((W // 2, 1255), 'Esquema ilustrativo', font=F(SM, 20), fill=SUBC + (A(a0 * 0.7),), anchor='ma')
-    return base.convert('RGB')
+def frame_gancho(t):
+    # Provisional: gancho con el esquema dañado. Se sustituirá por la imagen de perfiles + doctor.
+    return frame_esquema(t)
 
 def frame_solucion(t):
     lt = t - T_SOL
     ov = Image.new('RGBA', (W * K, HH * K)); d = ImageDraw.Draw(ov)
     a0 = ph(lt, 0, 0.5)
-    imp = ph(t, P(19, 0.0), P(19, 0.6)); crown = ph(t, P(19, 0.5), P(19, 1.0))
-    stim = ph(t, P(20, 0.2), P(20, 0.6))
+    imp = ph(t, P(18, 0.0), P(18, 0.6)); crown = ph(t, P(18, 0.5), P(18, 1.0))
+    stim = ph(t, P(19, 0.2), P(19, 0.6))
     st = dict(ext=1, res=0, tilt=0, extr=0, imp=imp, crown=crown, stim=stim, t=t, bite=1)
     dientes(d, st, a0)
-    keep = ph(t, P(18, 0.3), P(18, 0.8))
-    for cx in (XL, XR): dring(d, (cx, 700), 120, 120, WH, keep * (1 - ph(t, P(19, 0), P(19, 0.3))), 4, 40)
-    label(d, (XM + 32, 940), (860, 1135), 'IMPLANTE', 'transmite la fuerza al hueso', AMB, ph(t, P(19, 0.4), P(19, 0.9)))
-    label(d, (XM - 150, CREST), (230, 1135), 'HUESO', 'se conserva mejor', WH, ph(t, P(20, 0.3), P(20, 0.8)))
+    keep = ph(t, P(17, 0.3), P(17, 0.8))
+    for cx in (XL, XR): dring(d, (cx, 700), 120, 120, WH, keep * (1 - ph(t, P(18, 0), P(18, 0.3))), 4, 40)
+    label(d, (XM + 32, 940), (860, 1135), 'IMPLANTE', 'transmite la fuerza al hueso', AMB, ph(t, P(18, 0.4), P(18, 0.9)))
+    label(d, (XM - 150, CREST), (230, 1135), 'HUESO', 'se conserva mejor', WH, ph(t, P(19, 0.3), P(19, 0.8)))
     base = BG.copy().convert('RGBA'); base.alpha_composite(ov.resize((W, HH), Image.LANCZOS))
     dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
     tag(dd, SECC['solucion'], 150, a0)
-    legend(dd, [('REPONER A TIEMPO', 'ayuda a que no se muevan', WH, P(18, 0.1)),
-                ('IMPLANTE', 'estimula el hueso, como la raíz', AMB, P(19, 0.3)),
-                ('VALORACIÓN INDIVIDUAL', 'cada caso es diferente', WH, P(21, 0.0))], 1290, t, 92)
+    legend(dd, [('REPONER A TIEMPO', 'ayuda a que no se muevan', WH, P(17, 0.1)),
+                ('IMPLANTE', 'estimula el hueso, como la raíz', AMB, P(18, 0.3)),
+                ('VALORACIÓN INDIVIDUAL', 'cada caso es diferente', WH, P(20, 0.0))], 1290, t, 92)
     return base.convert('RGB')
 
 LOGO = Image.open(os.path.join(RAIZ, 'assets/logo-blanco.png')).convert('RGBA')
@@ -492,7 +439,7 @@ def frame_cierre(t):
     d.text((W // 2, 890), 'podría cambiar tu sonrisa?', font=fCap, fill=WH + (int(255 * a2),), anchor='ma')
     fN = F('Anton-Regular.woff', 120); grs = ['681', '366', '800']; gap = 34
     bbs = [d.textbbox((0, 0), g, font=fN) for g in grs]; ws = [b[2] - b[0] for b in bbs]; x = (W - sum(ws) - gap * 2) / 2
-    t_ph = P(23, 0.0) - T_CIERRE  # las cifras entran cuando la voz dice el teléfono
+    t_ph = P(22, 0.0) - T_CIERRE  # las cifras entran cuando la voz dice el teléfono
     for i, (g, wg) in enumerate(zip(grs, ws)):
         t0 = t_ph + 0.2 + 0.9 * i; ag = ph(lt, t0, t0 + 0.25)
         if ag <= 0: x += wg + gap; continue
@@ -506,8 +453,8 @@ def frame_cierre(t):
     return im
 
 def frame(t):
-    if t < T_VARIAS: im = frame_esquema(t)
-    elif t < T_SOL: im = frame_varias(t)
+    if t < T_DIENTE: im = frame_gancho(t)
+    elif t < T_SOL: im = frame_esquema(t)
     elif t < T_CIERRE: im = frame_solucion(t)
     else: im = frame_cierre(t)
     for tb in FADES:                       # fundidos cortos a azul
