@@ -108,6 +108,17 @@ DOC_DIR = os.path.join(SAL, 'src/doctor'); DOC_OFF = 0.4
 DOC_VID = os.environ.get('DOCTOR_VIDEO') == '1' and os.path.exists(os.path.join(DOC_DIR, 'fr/0001.png'))
 DOC_T = [(0.15, 4.0), (4.35, 7.45), (7.85, 10.3), (10.65, 12.45), (12.75, 18.1), (18.45, 21.75), (22.1, 24.65)]
 DOC_DUR = 24.75     # «Te lo explico con el caso de Carmen» ya no es del doctor: va con la voz de ElevenLabs
+DOC_MP4 = os.path.join(DOC_DIR, 'editado.mp4')
+# Avatar en vídeo (src/avatar/avatar.mp4, 25 fps, con su propio fondo del despacho y su voz): dice todo el
+# gancho, «Te lo explico con el caso de Carmen» incluido; el resto va con la voz de ElevenLabs.
+# fr/ son los fotogramas recortados (filas 450–1505 del original) y mask/ la silueta de la cabeza.
+AV_DIR = os.path.join(SAL, 'src/avatar')
+AV = os.environ.get('DOCTOR_VIDEO') != '1' and os.path.exists(os.path.join(AV_DIR, 'fr/0001.jpg'))
+if AV:
+    DOC_VID = True; DOC_OFF = 0.3; DOC_MP4 = os.path.join(AV_DIR, 'avatar.mp4')
+    DOC_T = [(0.78, 3.84), (4.38, 7.26), (7.26, 9.80), (10.46, 11.92), (12.46, 15.52), (15.52, 18.86),
+             (19.38, 21.52), (22.10, 23.64)]
+    DOC_DUR = 24.3
 
 def estimar():
     t = 0.6; out = []; prev = None
@@ -438,7 +449,7 @@ def _gancho_init():
               F=[(fl(gray[0], gray[1]), fl(gray[1], gray[0])), (fl(gray[1], gray[2]), fl(gray[2], gray[1]))])
     fb = Image.open(os.path.join(RAIZ, 'fondos-croma', FONDO_DOC + '.png')).convert('RGB')
     _G['fondo'] = fb.crop((0, FONDO_DOC_Y, W, FONDO_DOC_Y + H - CORTE_Y))
-    if DOC_VID:
+    if DOC_VID and not AV:
         _G['doc_n'] = len([f for f in os.listdir(os.path.join(DOC_DIR, 'fr')) if f.endswith('.png')])
         _G['doc_cortes'] = json.load(open(os.path.join(DOC_DIR, 'cortes.json')))['cortes']
     doc = Image.open(DOC_SRC).convert('RGBA')
@@ -460,6 +471,21 @@ def _morph(k, u):
 DOC_ESC = 1.0; DOC_TOP = 60           # escala del clip 720x1280 y franja oscura superior a recortar
 DOC_CARA = (549, 1200)                # dónde queda la cara (x 394, y 500 del clip ampliado) en pantalla
 DOC_EXT = 70                          # brazo izquierdo reconstruido: columnas añadidas
+AV_Y0 = 865          # en pantalla, la fila 0 de los fotogramas recortados del avatar (fila 450 del original)
+def _av_frame(te):
+    """Avatar en vídeo: por debajo de CORTE_Y se ve el fotograma con su fondo del despacho; por encima,
+    solo la silueta de la cabeza (máscara), sobre el fondo azul de la presentación."""
+    from PIL import ImageFilter
+    i = min(max(int(te * 25) + 1, 1), len(os.listdir(os.path.join(AV_DIR, 'fr'))))
+    fr_ = Image.open(os.path.join(AV_DIR, f'fr/{i:04d}.jpg')).convert('RGBA')
+    c = CORTE_Y - AV_Y0
+    a = Image.new('L', fr_.size, 0); a.paste(255, (0, c, fr_.width, fr_.height))
+    m = Image.open(os.path.join(AV_DIR, f'mask/{i:04d}.png')).convert('L')
+    m = m.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2)).crop((0, 0, m.width, c))
+    a.paste(m, (200, 0))
+    fr_.putalpha(a)
+    return fr_
+
 def _doc_frame(te):
     """Fotograma del doctor con el croma verde quitado y su posición vertical. El brazo que el encuadre
     corta por la izquierda se reconstruye con el reflejo del derecho. Cada corte alterna un ligero
@@ -519,7 +545,11 @@ def frame_gancho(t):
     fo = g['fondo'].copy().convert('RGBA')
     if da < 1: fo.putalpha(int(255 * da))
     im.alpha_composite(fo, (0, CORTE_Y))
-    if DOC_VID:
+    if AV:
+        dd_ = _av_frame(t - DOC_OFF)
+        if da < 1: dd_.putalpha(dd_.getchannel('A').point(lambda v: int(v * da)))
+        im.alpha_composite(dd_, (0, AV_Y0 + int((1 - da) * 40)))
+    elif DOC_VID:
         dd_, dy_ = _doc_frame(t - DOC_OFF)
         if da < 1: dd_.putalpha(dd_.getchannel('A').point(lambda v: int(v * da)))
         im.alpha_composite(dd_, (0, dy_ + int((1 - da) * 40)))
@@ -1004,7 +1034,7 @@ def voz_externa(mp3):
     dur = tiempos[-1][1] + 3.5
     ins = ['-i', mp3]; flt = f'[0:a]atrim=start={ini:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.05,adelay={int((ini + off) * 1000)}:all=1[e]'
     if DOC_VID:
-        ins += ['-i', os.path.join(DOC_DIR, 'editado.mp4')]
+        ins += ['-i', DOC_MP4]
         flt += f';[1:a]adelay={int(DOC_OFF * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11[d];[e]loudnorm=I=-14:TP=-1.5:LRA=11[e2];[d][e2]amix=inputs=2:normalize=0:duration=longest[m]'
     else: flt += ';[e]loudnorm=I=-14:TP=-1.5:LRA=11[m]'
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-filter_complex', flt + ';[m]apad[o]', '-map', '[o]', '-t', f'{dur:.2f}', '-ar', '48000',
@@ -1034,7 +1064,7 @@ if __name__ == '__main__':
         if os.path.exists(voz) and os.path.exists(TJ): cmd += ['-i', voz, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest']
         elif DOC_VID:   # solo la voz del doctor (gancho); el resto, en silencio hasta tener la voz
             dw_ = os.path.join(SAL, 'audio-doctor.wav')
-            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(DOC_DIR, 'editado.mp4'), '-vn', '-af',
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', DOC_MP4, '-vn', '-af',
                             f'adelay={int(DOC_OFF * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11,apad', '-t', f'{END:.2f}', '-ar', '48000', dw_], check=True)
             cmd += ['-i', dw_, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest']
         cmd += ['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '15',
