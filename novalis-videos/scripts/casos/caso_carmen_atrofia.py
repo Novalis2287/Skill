@@ -70,11 +70,11 @@ SECC = {
 GUION = [
     ('gancho', '¿Por qué el rostro de algunas personas cambia de esta manera?', None),
     ('gancho', 'Este aspecto envejecido tiene una causa muy concreta,', None),
-    ('gancho', 'y en muchos casos se puede evitar.', None),
+    ('gancho', 'y en la mayoría de los casos se puede evitar.', None),
     ('gancho', 'Soy el Dr. Martín Aguirre.', 'Soy el doctor Martín Aguirre.'),
     ('gancho', 'Esto ocurre, sobre todo, cuando se extraen los dientes', None),
     ('gancho', 'y se sustituyen por dentaduras postizas de quita y pon.', None),
-    ('gancho', '¿Cuál es la causa? ¿Y cómo se puede evitar?', None),
+    ('gancho', '¿Cuál es la causa y cómo se puede evitar?', None),
     ('gancho', 'Te lo explico con un caso real.', None),
     ('resumen', 'En resumen: el hueso se mantiene gracias a los dientes.', None),
     ('resumen', 'Al masticar, la raíz le transmite fuerza,', None),
@@ -99,9 +99,18 @@ GUION = [
 VOZ = [v or c for _, c, v in GUION]
 TEXTO_VOZ = ' '.join(VOZ)
 
+# Vídeo del doctor (croma, ya cortado en src/doctor/editado.mp4, fotogramas en src/doctor/fr/):
+# el gancho usa su voz real; DOC_T son las frases del gancho medidas en el clip editado.
+DOC_DIR = os.path.join(SAL, 'src/doctor'); DOC_OFF = 0.4
+DOC_VID = os.path.exists(os.path.join(DOC_DIR, 'fr/0001.png'))
+DOC_T = [(0.15, 4.0), (4.35, 7.45), (7.85, 10.3), (10.65, 12.45), (12.75, 18.1), (18.45, 21.75), (22.1, 24.65), (25.05, 26.9)]
+DOC_DUR = 27.15
+
 def estimar():
     t = 0.6; out = []; prev = None
-    for (sec, cap, _), v in zip(GUION, VOZ):
+    for i, ((sec, cap, _), v) in enumerate(zip(GUION, VOZ)):
+        if DOC_VID and i < len(DOC_T):   # el gancho va con la voz real del doctor
+            a_, b_ = DOC_T[i]; out.append((a_ + DOC_OFF, b_ + DOC_OFF)); t = DOC_DUR + DOC_OFF; prev = sec; continue
         if prev and sec != prev: t += 0.45
         d = len(v) / 14.0
         out.append((t, t + d)); t += d + (0.25 if v.rstrip()[-1] in ',:' else 0.45)
@@ -426,6 +435,9 @@ def _gancho_init():
               F=[(fl(gray[0], gray[1]), fl(gray[1], gray[0])), (fl(gray[1], gray[2]), fl(gray[2], gray[1]))])
     fb = Image.open(os.path.join(RAIZ, 'fondos-croma', FONDO_DOC + '.png')).convert('RGB')
     _G['fondo'] = fb.crop((0, FONDO_DOC_Y, W, FONDO_DOC_Y + H - CORTE_Y))
+    if DOC_VID:
+        _G['doc_n'] = len([f for f in os.listdir(os.path.join(DOC_DIR, 'fr')) if f.endswith('.png')])
+        _G['doc_cortes'] = json.load(open(os.path.join(DOC_DIR, 'cortes.json')))['cortes']
     doc = Image.open(DOC_SRC).convert('RGBA'); dw = 640
     _G['doc'] = doc.resize((dw, int(doc.height * dw / doc.width)), Image.LANCZOS)
     return _G
@@ -441,10 +453,37 @@ def _morph(k, u):
         out = wa * (1 - u) + wb * u
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
 
+DOC_ESC = 1.5; DOC_CARA_Y = 1305; DOC_TOP = 60   # escala del clip 720x1280, altura de la cara en pantalla, franja oscura a recortar
+def _doc_frame(te):
+    """Fotograma del doctor con el croma verde quitado (RGBA de 1080 de ancho) y su posición vertical.
+    Cada corte alterna un ligero acercamiento para que los saltos entre tomas no se noten."""
+    g = _G; np, cv2 = g['np'], g['cv2']
+    i = min(max(int(te * FPS), 0), g['doc_n'] - 1) + 1
+    a = np.asarray(Image.open(os.path.join(DOC_DIR, f'fr/{i:04d}.png')).convert('RGB')).astype(np.float32)[DOC_TOP:]
+    r, gg, b = a[..., 0], a[..., 1], a[..., 2]
+    k = gg - np.maximum(r, b)
+    al = 1 - np.clip((k - 4) / 16, 0, 1)
+    # solo la silueta del doctor (la mayor zona opaca): fuera las manchas del croma con sombra
+    n_, lab_, st_, _ = cv2.connectedComponentsWithStats((al > 0.5).astype(np.uint8), 8)
+    if n_ > 1:
+        big = 1 + int(np.argmax(st_[1:, cv2.CC_STAT_AREA]))
+        m_ = cv2.dilate((lab_ == big).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+        al = al * cv2.GaussianBlur(m_, (0, 0), 1.5)
+    al = cv2.GaussianBlur(cv2.erode(al, np.ones((3, 3), np.uint8)), (0, 0), 1.0)
+    a[..., 1] = np.minimum(gg, np.maximum(r, b) * 1.03)             # quitar el reflejo verde
+    rgba = np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8)
+    seg = sum(1 for c in g['doc_cortes'][1:-1] if te >= c)
+    zz = DOC_ESC * (1.06 if seg % 2 else 1.0)
+    im = Image.fromarray(rgba, 'RGBA'); w_, h_ = int(im.width * zz), int(im.height * zz)
+    im = im.resize((w_, h_), Image.LANCZOS)
+    # la cara (x 360, y 500 en el clip recortado) queda fija en pantalla al acercar
+    x0 = int(360 * zz - W / 2); y0 = int(DOC_CARA_Y - 500 * zz)
+    return im.crop((x0, 0, x0 + W, min(h_, H - y0))), y0
+
 def frame_gancho(t):
     if not os.path.exists(PERF_SRC): return frame_esquema(t)
     g = _gancho_init()
-    s1 = ph(t, Q('¿Por qué el ro', 0.3), Q('¿Por qué el ro', 0.95)); s2 = ph(t, Q('Este aspecto', 0.1), Q('y en muchos casos', 0.6))
+    s1 = ph(t, Q('¿Por qué el ro', 0.3), Q('¿Por qué el ro', 0.95)); s2 = ph(t, Q('Este aspecto', 0.1), Q('y en la mayoría', 0.6))
     face = _morph(1, s2) if s2 > 0 else _morph(0, s1)
     lm = lambda arr: (lerp(arr[1], arr[2], s2) if s2 > 0 else lerp(arr[0], arr[1], s1))
     sn, me = lm(SN_Y), lm(ME_Y)
@@ -462,9 +501,14 @@ def frame_gancho(t):
     fo = g['fondo'].copy().convert('RGBA')
     if da < 1: fo.putalpha(int(255 * da))
     im.alpha_composite(fo, (0, CORTE_Y))
-    dd_ = doc.resize((int(doc.width * dz), int(doc.height * dz)), Image.LANCZOS)
-    if da < 1: dd_.putalpha(dd_.getchannel('A').point(lambda v: int(v * da)))
-    im.alpha_composite(dd_, ((W - dd_.width) // 2, 1030 + int((1 - da) * 40)))
+    if DOC_VID:
+        dd_, dy_ = _doc_frame(t - DOC_OFF)
+        if da < 1: dd_.putalpha(dd_.getchannel('A').point(lambda v: int(v * da)))
+        im.alpha_composite(dd_, (0, dy_ + int((1 - da) * 40)))
+    else:
+        dd_ = doc.resize((int(doc.width * dz), int(doc.height * dz)), Image.LANCZOS)
+        if da < 1: dd_.putalpha(dd_.getchannel('A').point(lambda v: int(v * da)))
+        im.alpha_composite(dd_, ((W - dd_.width) // 2, 1030 + int((1 - da) * 40)))
     im.alpha_composite(fz, (int(px), int(py)))
     im = im.convert('RGB'); d = ImageDraw.Draw(im, 'RGBA')
     oa = 1 - ph(zb, 0, 0.4)
@@ -517,7 +561,7 @@ def frame_gancho(t):
     f4 = ph(t, Q('Te lo explico', 0.05), Q('Te lo explico', 0.3))
     pill('SIN DIENTES', AMB, a0 * f2 * (1 - f3)); pill('DENTADURA DE QUITA Y PON', AMB, a0 * f3 * (1 - f4)); pill('A CONTINUACIÓN · UN CASO REAL', AMB, a0 * f4)
     d.text((W // 2, PERF_Y0 + g['h'] - 30), 'Caso avanzado · imagen ilustrativa', font=F(SM, 20), fill=SUBC + (int(220 * f2 * oa),), anchor='ma')
-    if 'doctor.png' not in DOC_SRC:   # aviso de simulación mientras no hay vídeo del doctor
+    if 'doctor.png' not in DOC_SRC and not DOC_VID:   # aviso de simulación mientras no hay vídeo del doctor
         d.rounded_rectangle([250, 48, 830, 92], radius=22, fill=PILL + (int(210 * da),))
         d.text((W // 2, 70), 'SIMULACIÓN · VÍDEO POR GRABAR', font=F(SM, 20), fill=AMB + (int(255 * da),), anchor='mm')
     return im.convert('RGB')
@@ -924,6 +968,11 @@ if __name__ == '__main__':
         out = os.path.join(SAL, NOMBRE + ('_simulacion' if sim else '') + '.mp4'); voz = os.path.join(SAL, 'voz.wav')
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
         if os.path.exists(voz) and os.path.exists(TJ): cmd += ['-i', voz, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest']
+        elif DOC_VID:   # solo la voz del doctor (gancho); el resto, en silencio hasta tener la voz
+            dw_ = os.path.join(SAL, 'audio-doctor.wav')
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(DOC_DIR, 'editado.mp4'), '-vn', '-af',
+                            f'adelay={int(DOC_OFF * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11,apad', '-t', f'{END:.2f}', '-ar', '48000', dw_], check=True)
+            cmd += ['-i', dw_, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest']
         cmd += ['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '15',
                 '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', out]
         subprocess.run(cmd, check=True); srt(os.path.join(SAL, NOMBRE + '.srt')); portada(os.path.join(SAL, NOMBRE + '_portada.png'))
