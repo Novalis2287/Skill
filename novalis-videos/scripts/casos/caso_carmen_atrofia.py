@@ -76,7 +76,7 @@ GUION = [
     ('gancho', 'y se sustituyen por dentaduras postizas de quita y pon.', None),
     ('gancho', '¿Cuál es la causa y cómo se puede evitar?', None),
     ('gancho', 'Te lo explico con un caso real.', None),
-    ('resumen', 'En resumen: el hueso se mantiene gracias a los dientes.', None),
+    ('resumen', 'El hueso se mantiene gracias a los dientes.', None),
     ('resumen', 'Al masticar, la raíz le transmite fuerza,', None),
     ('resumen', 'y ese estímulo es lo que lo mantiene.', None),
     ('resumen', 'Sin dientes, el estímulo desaparece y el hueso se reabsorbe.', None),
@@ -94,6 +94,7 @@ GUION = [
     ('consejo', 'Mi consejo: siempre que sea posible, evita las dentaduras de quita y pon,', None),
     ('consejo', 'para no perder hueso y no comprometer la armonía de tu rostro.', None),
     ('consejo', 'Cada caso es diferente: lo valoramos contigo.', None),
+    ('cierre', 'Novalis: hacemos sonrisas… cumplimos sueños.', None),
     ('cierre', 'Llámanos al 681 366 800.', 'Llámanos al seis, ocho, uno, tres, seis, seis, ocho, cero, cero.'),
 ]
 VOZ = [v or c for _, c, v in GUION]
@@ -137,9 +138,9 @@ T_ATR = SEC_INI('atrofia') - 0.25
 T_TRA = SEC_INI('tratamiento') - 0.25
 T_RESU = SEC_INI('resultado') - 0.25
 T_FIN = SEC_INI('consejo') - 0.25
-T_CIERRE = SEC_INI('cierre') - 0.1
+T_CIERRE = SEC_INI('cierre') - 0.25
 END = TIEMPOS[-1][1] + 3.5
-FADES = [T_DIENTE, T_CAR, T_ATR, T_TRA, T_RESU, T_FIN]
+FADES = [T_DIENTE, T_CAR, T_ATR, T_TRA, T_RESU, T_FIN, T_CIERRE]
 
 # ------------------------------------------------------------------ dibujo con supermuestreo
 K = 2
@@ -375,7 +376,7 @@ def frame_esquema(t):
     """Resumen: el diente estimula el hueso; sin dientes, el hueso se reabsorbe arriba y abajo."""
     ov = Image.new('RGBA', (W * K, HH * K)); d = ImageDraw.Draw(ov)
     base = BG.copy().convert('RGBA')
-    k0, k1, k2, k3 = 'En resumen:', 'Al masticar,', 'y ese estímulo', 'Sin dientes,'
+    k0, k1, k2, k3 = 'El hueso se mantiene', 'Al masticar,', 'y ese estímulo', 'Sin dientes,'
     stim = ph(t, Q(k1, 0.2), Q(k1, 0.5)) * (1 - ph(t, Q(k3, 0.05), Q(k3, 0.3)))
     sin = ph(t, Q(k3, 0.1), Q(k3, 0.45)); ra = ph(t, Q(k3, 0.45), Q(k3, 1.0) + 0.4)
     dientes(d, dict(stim=stim, t=t, bite=1, sin=sin, resall=ra), 1.0)
@@ -453,32 +454,46 @@ def _morph(k, u):
         out = wa * (1 - u) + wb * u
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
 
-DOC_ESC = 1.5; DOC_CARA_Y = 1305; DOC_TOP = 60   # escala del clip 720x1280, altura de la cara en pantalla, franja oscura a recortar
+DOC_ESC = 1.0; DOC_TOP = 60           # escala del clip 720x1280 y franja oscura superior a recortar
+DOC_CARA = (549, 1200)                # dónde queda la cara (x 394, y 500 del clip ampliado) en pantalla
+DOC_EXT = 70                          # brazo izquierdo reconstruido: columnas añadidas
 def _doc_frame(te):
-    """Fotograma del doctor con el croma verde quitado (RGBA de 1080 de ancho) y su posición vertical.
-    Cada corte alterna un ligero acercamiento para que los saltos entre tomas no se noten."""
+    """Fotograma del doctor con el croma verde quitado y su posición vertical. El brazo que el encuadre
+    corta por la izquierda se reconstruye con el reflejo del derecho. Cada corte alterna un ligero
+    acercamiento para que los saltos entre tomas no se noten."""
     g = _G; np, cv2 = g['np'], g['cv2']
     i = min(max(int(te * FPS), 0), g['doc_n'] - 1) + 1
     a = np.asarray(Image.open(os.path.join(DOC_DIR, f'fr/{i:04d}.png')).convert('RGB')).astype(np.float32)[DOC_TOP:]
     r, gg, b = a[..., 0], a[..., 1], a[..., 2]
     k = gg - np.maximum(r, b)
     al = 1 - np.clip((k - 4) / 16, 0, 1)
-    # solo la silueta del doctor (la mayor zona opaca): fuera las manchas del croma con sombra
     n_, lab_, st_, _ = cv2.connectedComponentsWithStats((al > 0.5).astype(np.uint8), 8)
-    if n_ > 1:
+    if n_ > 1:   # solo la silueta del doctor: fuera las manchas del croma con sombra
         big = 1 + int(np.argmax(st_[1:, cv2.CC_STAT_AREA]))
         m_ = cv2.dilate((lab_ == big).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
         al = al * cv2.GaussianBlur(m_, (0, 0), 1.5)
     al = cv2.GaussianBlur(cv2.erode(al, np.ones((3, 3), np.uint8)), (0, 0), 1.0)
     a[..., 1] = np.minimum(gg, np.maximum(r, b) * 1.03)             # quitar el reflejo verde
-    rgba = np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8)
+    rgba = np.dstack([a, al * 255])
+    # brazo izquierdo: el encuadre lo corta; se prolonga el borde siguiendo la curva del hombro
+    # (cada fila repite el color del borde; el ancho crece desde donde empieza el corte)
+    h_ = rgba.shape[0]; edge = rgba[:, 3, :]; opaco = np.where(edge[:, 3] > 128)[0]
+    ext = np.zeros((h_, DOC_EXT, 4), np.float32)
+    if len(opaco):
+        ys = opaco[0]; yy = np.arange(h_)[:, None]
+        wy = DOC_EXT * np.sqrt(np.clip((yy - ys) / 140.0, 0, 1))                  # hombro redondeado
+        dist = (DOC_EXT - 1 - np.arange(DOC_EXT))[None, :]                        # distancia al borde real
+        aa = np.clip((wy - dist) / 4.0, 0, 1) * (edge[:, 3:4] / 255.0)
+        ext[..., :3] = edge[:, None, :3] * (0.97 - 0.10 * (dist / DOC_EXT))[..., None]
+        ext[..., 3] = aa * 255
+    full = np.concatenate([ext, rgba], axis=1)
+    im = Image.fromarray(full.clip(0, 255).astype(np.uint8), 'RGBA')
     seg = sum(1 for c in g['doc_cortes'][1:-1] if te >= c)
     zz = DOC_ESC * (1.06 if seg % 2 else 1.0)
-    im = Image.fromarray(rgba, 'RGBA'); w_, h_ = int(im.width * zz), int(im.height * zz)
-    im = im.resize((w_, h_), Image.LANCZOS)
-    # la cara (x 360, y 500 en el clip recortado) queda fija en pantalla al acercar
-    x0 = int(360 * zz - W / 2); y0 = int(DOC_CARA_Y - 500 * zz)
-    return im.crop((x0, 0, x0 + W, min(h_, H - y0))), y0
+    im = im.resize((int(im.width * zz), int(im.height * zz)), Image.LANCZOS)
+    x0 = int(DOC_CARA[0] - 394 * zz); y0 = int(DOC_CARA[1] - 500 * zz)
+    can = Image.new('RGBA', (W, H - y0), (0, 0, 0, 0)); can.paste(im, (x0, 0), im)
+    return can, y0
 
 def frame_gancho(t):
     if not os.path.exists(PERF_SRC): return frame_esquema(t)
@@ -766,6 +781,31 @@ def frame_atrofia(t, modo='atrofia'):
     dd.text((W // 2, 1238), 'Esquema ilustrativo', font=F(SM, 20), fill=SUBC + (A(a0 * 0.7),), anchor='ma')
     return base_.convert('RGB')
 
+def frame_cierre(t):
+    """Fondo azul: logo de Novalis que aparece poco a poco, eslogan y el teléfono debajo."""
+    im = BG.copy(); d = ImageDraw.Draw(im, 'RGBA'); lt = t - T_CIERRE
+    la = ph(lt, 0.2, 1.8)
+    lg = LOGO.copy(); lg.putalpha(lg.getchannel('A').point(lambda v: int(v * la)))
+    im.paste(lg, ((W - LOGO.width) // 2, 560 + int(14 * (1 - la))), lg)
+    a2 = ph(t, Q('Novalis: hacemos', 0.0), Q('Novalis: hacemos', 0.3)); a3 = ph(t, Q('Novalis: hacemos', 0.45), Q('Novalis: hacemos', 0.75))
+    d.text((W // 2, 830), 'Hacemos sonrisas...', font=fCap, fill=WH + (int(255 * a2),), anchor='ma')
+    d.text((W // 2, 890), '...cumplimos sueños', font=fCap, fill=AMB + (int(255 * a3),), anchor='ma')
+    fN = F('Anton-Regular.woff', 120); grs = ['681', '366', '800']; gap = 34
+    bbs = [d.textbbox((0, 0), g, font=fN) for g in grs]; ws = [b[2] - b[0] for b in bbs]; x = (W - sum(ws) - gap * 2) / 2
+    t_ph = Q('Llámanos al ', 0.0)   # las cifras entran cuando la voz dice el teléfono
+    for i, (g, wg) in enumerate(zip(grs, ws)):
+        t0 = t_ph + 0.2 + 0.9 * i; ag = ph(t, t0, t0 + 0.25)
+        if ag <= 0: x += wg + gap; continue
+        u = max(0, min(1, (t - t0) / 0.45)); sc = 1 + 0.22 * math.sin(math.pi * u)
+        p2 = max(0, min(1, (t - (t_ph + 3.4 + 0.45 * i)) / 0.45)); sc += 0.10 * math.sin(math.pi * p2)
+        gi = Image.new('RGBA', (int(wg) + 40, 190)); ImageDraw.Draw(gi).text((20 - bbs[i][0], 10), g, font=fN, fill=AMB + (int(255 * ag),))
+        gi = gi.resize((int(gi.width * sc), int(gi.height * sc)), Image.LANCZOS)
+        im.paste(gi, (int(x + wg / 2 - gi.width / 2), int(1060 - gi.height / 2)), gi); x += wg + gap
+    al = ph(lt, 0.6, 1.4)
+    d.text((W // 2, 1740), 'Contenido informativo. No sustituye la valoración de tu odontólogo.', font=F(SM, 18), fill=SUBC + (int(220 * al),), anchor='ma')
+    d.text((W // 2, 1772), 'Cada caso es diferente y los resultados pueden variar.', font=F(SM, 18), fill=SUBC + (int(220 * al),), anchor='ma')
+    return im
+
 LOGO = Image.open(os.path.join(RAIZ, 'assets/logo-blanco.png')).convert('RGBA')
 LOGO = LOGO.resize((300, int(300 * LOGO.height / LOGO.width)), Image.LANCZOS)
 
@@ -851,25 +891,7 @@ def frame_final(t):
         c, _ = _carta(_foto(n), CW, hh, 0.5, cy, z)
         y = 235 + k_ * (hh + 20); _pegar(im, c, CX0, y, 30, a0)
         _pill(d, (CX0 + 130, y + hh - 45), txt, col, a0)
-    lc = ph(t, T_CIERRE, T_CIERRE + 0.6)
-    tag(d, SECC['consejo'], 150, a0 * (1 - lc))
-    if lc > 0:
-        lg = LOGO.resize((200, int(200 * LOGO.height / LOGO.width)), Image.LANCZOS)
-        la_ = ph(t, T_CIERRE + 0.2, T_CIERRE + 1.8)   # el logo aparece poco a poco
-        lg.putalpha(lg.getchannel('A').point(lambda v: int(v * la_))); im.paste(lg, ((W - 200) // 2, 100 + int(12 * (1 - la_))), lg)
-        fN = F('Anton-Regular.woff', 104); grs = ['681', '366', '800']; gap = 30
-        bbs = [d.textbbox((0, 0), g, font=fN) for g in grs]; ws = [b[2] - b[0] for b in bbs]; x = (W - sum(ws) - gap * 2) / 2
-        t_ph = Q('Llámanos al ', 0.0)
-        for i, (g, wg) in enumerate(zip(grs, ws)):
-            t0 = t_ph + 0.2 + 0.9 * i; ag = ph(t, t0, t0 + 0.25)
-            if ag <= 0: x += wg + gap; continue
-            u = max(0, min(1, (t - t0) / 0.45)); sc = 1 + 0.22 * math.sin(math.pi * u)
-            p2 = max(0, min(1, (t - (t_ph + 3.4 + 0.45 * i)) / 0.45)); sc += 0.10 * math.sin(math.pi * p2)
-            gi = Image.new('RGBA', (int(wg) + 40, 170)); ImageDraw.Draw(gi).text((20 - bbs[i][0], 10), g, font=fN, fill=AMB + (int(255 * ag),))
-            gi = gi.resize((int(gi.width * sc), int(gi.height * sc)), Image.LANCZOS)
-            im.paste(gi, (int(x + wg / 2 - gi.width / 2), int(1712 - gi.height / 2)), gi); x += wg + gap
-        d.text((W // 2, 1808), 'Contenido informativo. No sustituye la valoración de tu odontólogo.', font=F(SM, 18), fill=SUBC + (int(220 * lc),), anchor='ma')
-        d.text((W // 2, 1838), 'Cada caso es diferente y los resultados pueden variar.', font=F(SM, 18), fill=SUBC + (int(220 * lc),), anchor='ma')
+    tag(d, SECC['consejo'], 150, a0)
     return im
 
 def frame(t):
@@ -879,7 +901,8 @@ def frame(t):
     elif t < T_TRA: im = frame_atrofia(t)
     elif t < T_RESU: im = frame_atrofia(t, 'trat')
     elif t < T_FIN: im = frame_resultado(t)
-    else: im = frame_final(t)
+    elif t < T_CIERRE: im = frame_final(t)
+    else: im = frame_cierre(t)
     for tb in FADES:                       # fundidos cortos a azul
         if tb - 0.35 <= t < tb: im = Image.blend(im, BG, ph(t, tb - 0.35, tb))
         if tb <= t < tb + 0.3: im = Image.blend(BG, im, ph(t, tb, tb + 0.3))
@@ -1021,7 +1044,8 @@ if __name__ == '__main__':
         for x in a[1:]: frame(float(x)).save(os.path.join(pv, f't{float(x):06.2f}.png'))
     elif a[0] == '--portada': portada(os.path.join(SAL, NOMBRE + '_portada.png'))
     elif a[0] == '--texto-voz':
-        open(os.path.join(SAL, 'texto-elevenlabs.txt'), 'w', encoding='utf-8').write(TEXTO_VOZ + '\n'); print(TEXTO_VOZ)
+        tv = ' '.join(VOZ[len(DOC_T):]) if DOC_VID else TEXTO_VOZ
+        open(os.path.join(SAL, 'texto-elevenlabs.txt'), 'w', encoding='utf-8').write(tv + '\n'); print(tv)
     elif a[0] == '--voz': generar_voz()
     elif a[0] == '--voz-externa': voz_externa(a[1])
     elif a[0] == '--tiempos':
