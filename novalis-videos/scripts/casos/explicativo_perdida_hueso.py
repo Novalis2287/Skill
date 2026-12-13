@@ -242,7 +242,8 @@ def legend(d, items, y0, t, step=82):
 XL, XM, XR = 270, 540, 810
 OCC = 590            # plano oclusal
 CREST = 815          # cresta ósea inferior
-CREST_U = 385        # cresta ósea superior
+CREST_U = 365        # cresta ósea superior (espejo de la inferior)
+ESQ_DY = 60          # el esquema baja un poco para que quepan las raíces superiores
 LOWER = [(-78, 792), (-99, 720), (-96, 642), (-80, 608), (-54, 598), (-28, 613), (0, 602), (28, 613), (54, 598), (80, 608),
          (96, 642), (99, 720), (78, 792), (70, 880), (60, 975), (44, 1035), (28, 1032), (22, 960), (12, 880), (0, 850),
          (-12, 880), (-22, 960), (-28, 1032), (-44, 1035), (-60, 975), (-70, 880)]
@@ -261,9 +262,8 @@ def lower_tooth(cx, ang=0.0, dy=0.0):
     return [rot(p, (cx, 1000), ang) for p in pts] if ang else pts
 
 def upper_tooth(cx, dy=0.0, ang=0.0):
-    # espejo del inferior respecto al plano oclusal, raíces algo más cortas
-    pts = [(cx + x, OCC - (y - OCC) * (0.62 if y > 790 else 1.0) + dy) for x, y in LOWER]
-    pts = [(x, y if y < OCC - 200 else y) for x, y in pts]
+    # mismo contorno que el inferior, en espejo respecto al plano oclusal
+    pts = [(cx + x, OCC - (y - OCC) + dy) for x, y in LOWER]
     return [rot(p, (cx, 230), ang) for p in pts] if ang else pts
 
 def crest_y(x, resorb):
@@ -288,7 +288,7 @@ def dientes(d, st, a0):
     pline(d, gum, WH, a0 * 0.75, 3)
     # --- hueso y encía superior (baja un poco con la pieza que se extruye)
     cu = [(x, CREST_U + 38 * extr * bump(x, XM, 150)) for x in xs]
-    d.polygon([S(p) for p in [(90, 300)] + cu + [(990, 300)]], fill=(255, 255, 255, A(a0 * 0.10)))
+    d.polygon([S(p) for p in [(90, 140)] + cu + [(990, 140)]], fill=(255, 255, 255, A(a0 * 0.10)))
     pline(d, cu, WH, a0 * 0.95, 3)
     gu = [(x, y + 26) for x, y in cu]
     d.polygon([S(p) for p in cu + gu[::-1]], fill=(255, 255, 255, A(a0 * 0.07)))
@@ -425,7 +425,7 @@ def frame_esquema(t):
                 dpath(d, region + [region[0]], AMB, g, 3, 10, 7)
                 label(d, (XM + 120, CREST + 30), (840, 1135), 'INJERTO', 'si falta hueso', AMB, ph(t, Q('puede faltar', 0.4), Q('puede faltar', 0.8)))
             badge(d, (XM + 230, CREST + 40), 5, 26, AMB, g)
-        label(d, (XM + 70, 470 + 62 * extr), (860, 255), 'MOLAR SUPERIOR', 'baja hacia el hueco', AMB,
+        label(d, (XM + 70, 470 + 62 * extr), (650, 1135), 'MOLAR SUPERIOR', 'baja hacia el hueco', AMB,
               ph(t, Q('y el molar s', 0.3), Q('y el molar s', 0.7)) * (1 - ph(t, Q('Con el tiemp', 0.0), Q('Con el tiemp', 0.3))))
         if Q('Y poco a poc', 0.0) < t:
             label(d, (XM - 120, crest_y(XM - 120, res)), (260, 1135), 'MENOS HUESO', 'altura y anchura', AMB,
@@ -435,7 +435,7 @@ def frame_esquema(t):
         for i, s in enumerate(secs):
             if s in ('diente', 'extraccion', 'reabsorcion', 'mueven', 'consecuencias') and t >= P(i) - 0.25: sec = s
     small = ov.resize((W, HH), Image.LANCZOS)
-    base.alpha_composite(small, (0, 0))
+    base.alpha_composite(small, (0, ESQ_DY))
     base = base.convert('RGB'); dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
     # título con fundido cruzado al cambiar de sección
     secs_t = [('gancho', 0.0)] + [(s, SEC_INI(s) - 0.25) for s in ('diente', 'extraccion', 'reabsorcion', 'mueven', 'consecuencias')]
@@ -459,7 +459,7 @@ def frame_esquema(t):
                  ('LOS DIENTES SE MUEVEN', 'se inclinan y bajan', WH, Q('Además, los ', 0.0)),
                  ('MORDIDA DESAJUSTADA', None, WH, Q('Con el tiemp', 0.0)),
                  ('FALTA HUESO PARA UN IMPLANTE', None, AMB, Q('puede faltar', 0.0))]
-        legend(dd, chain, 1240, t, 82)
+        legend(dd, chain, 1300, t, 78)
     return base.convert('RGB')
 
 # ---- gancho: perfiles que se transforman (arriba) + doctor (abajo)
@@ -632,21 +632,25 @@ def _interp(pts, x):
         if x0 <= x <= x1: return y0 + (y1 - y0) * (x - x0) / max(1e-6, x1 - x0)
     return pts[-1][1]
 
-def _dentaduras(cu_pts, cl_pts, x0=396, x1=790, grosor=28):
-    """Dentaduras de quita y pon superior e inferior (coordenadas de pantalla): bases apoyadas en
-    las crestas y dientes postizos que se encuentran en un plano a medio camino."""
-    xs = list(range(x0, x1 + 1, 6))
+def _dentaduras(cu_pts, cl_pts, x0=396, x1=790):
+    """Contorno de las dentaduras de quita y pon superior e inferior (coordenadas de pantalla):
+    cada una es una sola silueta, de la cresta al plano donde se encuentran, con el borde de
+    los dientes ondulado. Al reabsorberse el hueso, la silueta sigue a la cresta."""
     yu = lambda x: _interp(cu_pts, x); yl = lambda x: _interp(cl_pts, x)
-    oc = lambda x: (yu(x) + grosor + yl(x) - grosor) / 2
-    bu = [(x, yu(x)) for x in xs] + [(x, yu(x) + grosor) for x in xs[::-1]]
-    bl = [(x, yl(x)) for x in xs] + [(x, yl(x) - grosor) for x in xs[::-1]]
-    ru, rl = [], []
-    for cx, w in DIENTES_X:
-        hw = w / 2 - 2; o = oc(cx)
-        eu = yu(cx) + grosor; el = yl(cx) - grosor
-        ru.append([(cx - hw, eu), (cx - hw + 2, o - 8), (cx - hw * 0.5, o), (cx + hw * 0.5, o), (cx + hw - 2, o - 8), (cx + hw, eu)])
-        rl.append([(cx - hw, el), (cx - hw + 2, o + 8), (cx - hw * 0.5, o), (cx + hw * 0.5, o), (cx + hw - 2, o + 8), (cx + hw, el)])
-    return bu, bl, ru, rl
+    oc = lambda x: (yu(x) + yl(x)) / 2
+    t0, t1 = DIENTES_X[0][0] - DIENTES_X[0][1] / 2, DIENTES_X[-1][0] + DIENTES_X[-1][1] / 2
+    def borde(sg):   # borde de masticación, de delante hacia atrás
+        pts = []
+        for cx, w in DIENTES_X[::-1]:
+            for k in range(9):
+                u = k / 8; x = cx + w / 2 - w * u
+                pts.append((x, oc(x) - sg * (3 + 7 * (1 - math.sin(math.pi * u)))))
+        return pts
+    sup = [(x, yu(x)) for x in range(x0, x1 + 1, 6)]
+    sup += [(x1 + 6, yu(x1) + 14), (t1 + 6, oc(t1) - 12)] + borde(1) + [(t0 - 6, oc(t0) - 12), (x0 - 6, yu(x0) + 14)]
+    inf = [(x, yl(x)) for x in range(x0, x1 + 1, 6)]
+    inf += [(x1 + 6, yl(x1) - 14), (t1 + 6, oc(t1) + 12)] + borde(-1) + [(t0 - 6, oc(t0) + 12), (x0 - 6, yl(x0) - 14)]
+    return sup, inf
 
 def frame_atrofia(t):
     lt = t - T_ATR
@@ -667,14 +671,6 @@ def frame_atrofia(t):
         cp = catmull(poly, True, 6)
         d.polygon([S(p) for p in cp], fill=(255, 255, 255, A(a0 * 0.10)))
         pline(d, cp + [cp[0]], WH, a0, 3)
-    # hueso perdido: zona ámbar entre la cresta original (discontinua) y la actual
-    if ur > 0.02:
-        for orig, now, rr in ((MAXILAR, mx, None), (MANDIB, md, R)):
-            idx = list(MAX_CREST if orig is MAXILAR else MAND_CREST)
-            o = [orig[i] if rr is None else rr(orig[i]) for i in idx]; n_ = [now[i] for i in idx]
-            region = catmull(o, False, 6) + catmull(n_[::-1], False, 6)
-            d.polygon([S(p) for p in region], fill=AMB + (A(a0 * 0.30 * ph(ur, 0.02, 0.3)),))
-            dpath(d, catmull(o, False, 6), WH, a0 * 0.8 * ph(ur, 0.02, 0.2), 3, 10, 8)
     # ATM
     c = S(ATM); r = 14 * K; d.ellipse([c[0] - r, c[1] - r, c[0] + r, c[1] + r], outline=WH + (A(a0),), width=3 * K)
     for txt, xy in (('ATM', (ATM[0] - 70, ATM[1] - 12)), ('MAXILAR', (520, 505)), ('MANDÍBULA', R((560, 940)))):
@@ -691,15 +687,22 @@ def frame_atrofia(t):
     # --- dentaduras de quita y pon
     if den > 0:
         cu_pts = [mx[i] for i in MAX_CREST]; cl_pts = [md[i] for i in MAND_CREST]
-        bu, bl, ru, rl = _dentaduras(cu_pts, cl_pts)
-        for poly in (bu, bl):
-            d.polygon([S(p) for p in poly], fill=(255, 255, 255, A(a0 * den * 0.30)))
-            pline(d, poly + [poly[0]], WH, a0 * den, 3)
-        for tt in ru + rl: pline(d, tt, WH, a0 * den * 0.95, 3)
+        for poly in _dentaduras(cu_pts, cl_pts):
+            d.polygon([S(p) for p in poly], fill=(255, 255, 255, A(a0 * den * 0.12)))
+            pline(d, poly + [poly[0]], WH, a0 * den, 4)
         if press > 0:
             for x in (470, 720):
                 y_ = _interp(cu_pts, x); arrow(d, (x, y_ - 8), (x, y_ - 78), AMB, a0 * press, 5, 16)
                 y_ = _interp(cl_pts, x); arrow(d, (x, y_ + 8), (x, y_ + 78), AMB, a0 * press, 5, 16)
+    # (encima de las dentaduras, para que se vea cuánto hueso se ha perdido)
+    # hueso perdido: zona ámbar entre la cresta original (discontinua) y la actual
+    if ur > 0.02:
+        for orig, now, rr in ((MAXILAR, mx, None), (MANDIB, md, R)):
+            idx = list(MAX_CREST if orig is MAXILAR else MAND_CREST)
+            o = [orig[i] if rr is None else rr(orig[i]) for i in idx]; n_ = [now[i] for i in idx]
+            region = catmull(o, False, 6) + catmull(n_[::-1], False, 6)
+            d.polygon([S(p) for p in region], fill=AMB + (A(a0 * 0.42 * ph(ur, 0.02, 0.3)),))
+            dpath(d, catmull(o, False, 6), WH, a0 * 0.9 * ph(ur, 0.02, 0.2), 3, 10, 8)
     # --- perfil blando: los labios pierden apoyo, el mentón sube y avanza
     pf = []
     for i, (x, y) in enumerate(PERF_LAT):
@@ -750,13 +753,13 @@ def frame_solucion(t):
     label(d, (XM - 150, CREST), (230, 1135), 'HUESO', 'se mantiene', WH, ph(t, Q('con tus prop', 0.3), Q('con tus prop', 0.7)) * (1 - sw))
     label(d, (XM + 140, crest_y(XM + 140, res) - 50), (840, 1135), 'DENTADURA DE QUITA Y PON', 'no estimula el hueso', AMB, ph(t, Q('En cambio, l', 0.2), Q('En cambio, l', 0.5)))
     label(d, (XM - 110, crest_y(XM - 110, res)), (240, 1135), 'HUESO', 'se pierde antes', AMB, ph(t, Q('En cambio, l', 0.6), Q('En cambio, l', 0.9)))
-    base = BG.copy().convert('RGBA'); base.alpha_composite(ov.resize((W, HH), Image.LANCZOS))
+    base = BG.copy().convert('RGBA'); base.alpha_composite(ov.resize((W, HH), Image.LANCZOS), (0, ESQ_DY))
     base = base.convert('RGB'); dd = ImageDraw.Draw(base, 'RGBA'); dd._image = base
     tag(dd, SECC['solucion'], 150, a0)
     legend(dd, [('REPONER A TIEMPO', 'ayuda a que no se muevan', WH, Q('Reponiendo la', 0.1)),
                 ('DIENTES O IMPLANTES', 'mantienen el hueso al masticar', AMB, Q('Porque el hueso', 0.6)),
                 ('DENTADURA DE QUITA Y PON', 'acelera la pérdida de hueso', AMB, Q('En cambio, l', 0.3)),
-                ('VALORACIÓN INDIVIDUAL', 'cada caso es diferente', WH, Q('Cada caso es', 0.0))], 1270, t, 88)
+                ('VALORACIÓN INDIVIDUAL', 'cada caso es diferente', WH, Q('Cada caso es', 0.0))], 1300, t, 84)
     return base.convert('RGB')
 
 LOGO = Image.open(os.path.join(RAIZ, 'assets/logo-blanco.png')).convert('RGBA')
@@ -816,7 +819,7 @@ def portada(path):
     ov = Image.new('RGBA', (W * K, HH * K)); d = ImageDraw.Draw(ov)
     dientes(d, dict(ext=1, res=1, tilt=1, extr=1, ghost=1, ghost_crest=1, hl_tilt=1, hl_extr=1), 1.0)
     dring(d, (XM, CREST + 60), 210, 95, AMB, 1, 5, 56)
-    sch = ov.resize((W, HH), Image.LANCZOS).crop((0, 230, W, 1140))
+    sch = ov.resize((W, HH), Image.LANCZOS).crop((0, 130, W, 1140))
     sch = sch.resize((int(W * 0.78), int(sch.height * 0.78)), Image.LANCZOS)
     im.alpha_composite(sch, ((W - sch.width) // 2, 690))
     dd = ImageDraw.Draw(im, 'RGBA')
