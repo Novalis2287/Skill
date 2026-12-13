@@ -947,6 +947,43 @@ def generar_voz():
                     '-ar', '48000', os.path.join(SAL, 'voz.wav')], check=True)
     print('voz lista:', round(tiempos[-1][1], 1), 's')
 
+def voz_externa(mp3):
+    """Voz ya generada fuera (p. ej. en la web de ElevenLabs) con el texto completo. El gancho lleva la voz
+    real del doctor; de este audio se usa desde la primera frase después del gancho. Se transcribe con
+    faster-whisper para saber cuándo empieza cada frase y se escriben tiempos.json y voz.wav."""
+    import numpy as np, unicodedata, re
+    from faster_whisper import WhisperModel
+    tmp = os.path.join(SAL, 'voz-cache'); os.makedirs(tmp, exist_ok=True); wav = os.path.join(tmp, 'externa16k.wav')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', mp3, '-ac', '1', '-ar', '16000', wav], check=True)
+    import wave
+    w_ = wave.open(wav); au = np.frombuffer(w_.readframes(w_.getnframes()), np.int16).astype(np.float32) / 32768
+    os.environ.setdefault('HF_HUB_DISABLE_XET', '1')
+    segs, _ = WhisperModel('small', device='cpu', compute_type='int8').transcribe(au, language='es', word_timestamps=True)
+    norm = lambda x: re.sub(r'[^a-zñ0-9]', '', unicodedata.normalize('NFD', x.lower()).encode('ascii', 'ignore').decode()) if x else ''
+    ws = [(norm(x.word), x.start, x.end) for sg in segs for x in sg.words]
+    n0 = len(DOC_T) if DOC_VID else 0
+    starts, pos = [], 0
+    for i in range(n0, len(GUION)):
+        k = [norm(x) for x in VOZ[i].split()[:2]]
+        j = next(j for j in range(pos, len(ws) - 1) if ws[j][0] == k[0] and ws[j + 1][0].startswith(k[1][:4]))
+        starts.append(j); pos = j + 1
+    ini = ws[starts[0]][1] - 0.15                                   # corte del audio externo
+    off = (DOC_DUR + DOC_OFF + 0.7 if DOC_VID else 0.5) - ini      # dónde cae en el vídeo
+    tiempos = [[a_ + DOC_OFF, b_ + DOC_OFF] for a_, b_ in DOC_T[:n0]]
+    for q, j in enumerate(starts):
+        jn = starts[q + 1] - 1 if q + 1 < len(starts) else len(ws) - 1
+        tiempos.append([round(ws[j][1] + off, 3), round(ws[jn][2] + off, 3)])
+    json.dump(tiempos, open(TJ, 'w'))
+    dur = tiempos[-1][1] + 3.5
+    ins = ['-i', mp3]; flt = f'[0:a]atrim=start={ini:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.05,adelay={int((ini + off) * 1000)}:all=1[e]'
+    if DOC_VID:
+        ins += ['-i', os.path.join(DOC_DIR, 'editado.mp4')]
+        flt += f';[1:a]adelay={int(DOC_OFF * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11[d];[e]loudnorm=I=-14:TP=-1.5:LRA=11[e2];[d][e2]amix=inputs=2:normalize=0:duration=longest[m]'
+    else: flt += ';[e]loudnorm=I=-14:TP=-1.5:LRA=11[m]'
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-filter_complex', flt + ';[m]apad[o]', '-map', '[o]', '-t', f'{dur:.2f}', '-ar', '48000',
+                    os.path.join(SAL, 'voz.wav')], check=True)
+    print('voz lista:', round(tiempos[-1][1], 1), 's; audio externo desde', round(ini, 2), 's')
+
 def srt(path):
     def ts(x):
         ms = int(round(x * 1000)); h, ms = divmod(ms, 3600000); m, ms = divmod(ms, 60000); s, ms = divmod(ms, 1000)
@@ -986,6 +1023,7 @@ if __name__ == '__main__':
     elif a[0] == '--texto-voz':
         open(os.path.join(SAL, 'texto-elevenlabs.txt'), 'w', encoding='utf-8').write(TEXTO_VOZ + '\n'); print(TEXTO_VOZ)
     elif a[0] == '--voz': generar_voz()
+    elif a[0] == '--voz-externa': voz_externa(a[1])
     elif a[0] == '--tiempos':
         for (s, c, _), (x, y) in zip(GUION, TIEMPOS): print(f'{x:6.2f} {y:6.2f}  {s:13s} {c}')
         print('fin', round(END, 2))

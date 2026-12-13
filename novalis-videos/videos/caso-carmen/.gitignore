@@ -4,3 +4,6 @@ voz-cache/*_req.json
 src/
 *_simulacion*
 simulacion-*
+voz.wav
+voz-cache/
+audio-doctor.wav
