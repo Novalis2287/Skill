@@ -119,6 +119,10 @@ if AV:
     DOC_T = [(0.78, 3.84), (4.38, 7.26), (7.26, 9.80), (10.46, 11.92), (12.46, 15.52), (15.52, 18.86),
              (19.38, 21.52), (22.10, 23.64)]
     DOC_DUR = 24.3
+# Con el avatar, por defecto todo el audio es el de ElevenLabs (la voz del vídeo del avatar va en silencio) y el
+# vídeo del avatar se reajusta frase a frase a esos tiempos. AVATAR_VOZ=1 usa la voz propia del avatar en el gancho.
+AV_EL = AV and os.environ.get('AVATAR_VOZ') != '1'
+if AV_EL: DOC_VID = False
 
 def estimar():
     t = 0.6; out = []; prev = None
@@ -473,6 +477,17 @@ DOC_CARA = (549, 1200)                # dónde queda la cara (x 394, y 500 del c
 DOC_EXT = 70                          # brazo izquierdo reconstruido: columnas añadidas
 AV_BLUR = 2.5           # desenfoque del despacho del avatar
 AV_Y0 = 865          # en pantalla, la fila 0 de los fotogramas recortados del avatar (fila 450 del original)
+def _av_t(t):
+    """Tiempo del vídeo del avatar que corresponde al instante t del montaje: cada frase del gancho
+    (TIEMPOS, voz de ElevenLabs) se lleva a la misma frase en el avatar (DOC_T) para que cuadren los labios."""
+    n = len(DOC_T); xs = [0.0]; ys = [0.0]
+    for (a_, _), (A_, _) in zip(TIEMPOS[:n], DOC_T):
+        if a_ > xs[-1] and A_ > ys[-1]: xs.append(a_); ys.append(A_)
+    xs.append(TIEMPOS[n - 1][1]); ys.append(DOC_T[-1][1])
+    if t >= xs[-1]: return ys[-1] + (t - xs[-1])
+    import numpy as np
+    return float(np.interp(t, xs, ys))
+
 def _av_frame(te):
     """Avatar en vídeo: por debajo de CORTE_Y se ve el fotograma con su fondo del despacho; por encima,
     solo la silueta de la cabeza (máscara), sobre el fondo azul de la presentación."""
@@ -546,13 +561,13 @@ def frame_gancho(t):
     px, py = PERF_X0 + ax - ax * z, PERF_Y0 + ay - ay * z
     im = BG.copy().convert('RGBA')
     # doctor (provisional: foto fija hasta tener el vídeo)
-    da = 1 - ph(t, DOC_DUR + DOC_OFF - 0.1, DOC_DUR + DOC_OFF + 0.5) if DOC_VID else 1 - ph(t, Q('Te lo explico', 1.0) - 0.3, T_DIENTE)
+    da = 1 - ph(t, DOC_DUR + DOC_OFF - 0.1, DOC_DUR + DOC_OFF + 0.5) if (DOC_VID and not AV_EL) else 1 - ph(t, Q('Te lo explico', 1.0) - 0.3, T_DIENTE)
     doc = g['doc']; dz = 1 + 0.02 * ph(t, 0, T_DIENTE)
     fo = g['fondo'].copy().convert('RGBA')
     if da < 1: fo.putalpha(int(255 * da))
     im.alpha_composite(fo, (0, CORTE_Y))
     if AV:
-        dd_ = _av_frame(t - DOC_OFF)
+        dd_ = _av_frame(_av_t(t) if AV_EL else t - DOC_OFF)
         if da < 1: dd_.putalpha(dd_.getchannel('A').point(lambda v: int(v * da)))
         im.alpha_composite(dd_, (0, AV_Y0 + int((1 - da) * 40)))
     elif DOC_VID:
