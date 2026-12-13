@@ -471,7 +471,7 @@ def _morph(k, u):
 DOC_ESC = 1.0; DOC_TOP = 60           # escala del clip 720x1280 y franja oscura superior a recortar
 DOC_CARA = (549, 1200)                # dónde queda la cara (x 394, y 500 del clip ampliado) en pantalla
 DOC_EXT = 70                          # brazo izquierdo reconstruido: columnas añadidas
-AV_BLUR = 6           # desenfoque del despacho del avatar
+AV_BLUR = 2.5           # desenfoque del despacho del avatar
 AV_Y0 = 865          # en pantalla, la fila 0 de los fotogramas recortados del avatar (fila 450 del original)
 def _av_frame(te):
     """Avatar en vídeo: por debajo de CORTE_Y se ve el fotograma con su fondo del despacho; por encima,
