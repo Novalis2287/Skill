@@ -417,6 +417,33 @@ CORTE_Y = 1190
 FONDO_DOC = os.environ.get('FONDO_DOC', 'fondo-4-despacho-desenfocado')
 FONDO_DOC_Y = int(os.environ.get('FONDO_DOC_Y', '560'))   # qué franja del fondo 1080×1920 se ve
 
+def _brazos(doc, E=95, K=1.6):
+    """Prolonga los brazos que la foto corta por ambos lados: el contorno del hombro sigue su
+    pendiente y se cierra en un codo redondeado; la textura sale de las columnas del borde."""
+    import numpy as np
+    a = np.asarray(doc.convert('RGBA')).astype(np.float32)
+    def lado(a):
+        h, w = a.shape[:2]
+        op = a[..., 3] > 128
+        rows = np.where(op[:, 0])[0]
+        out = np.zeros((h, w + E, 4), np.float32); out[:, E:] = a
+        if not len(rows): return out
+        y0 = rows.min()
+        tops = [np.where(op[:, c])[0].min() for c in range(0, 31, 5)]
+        s = max((tops[0] - tops[-1]) / 30.0, 0.3)                 # pendiente del hombro hacia fuera
+        d = (E - np.arange(E)).astype(np.float32)                 # distancia al borde (E..1)
+        top = y0 + s * d * (1 + K * (d / E) ** 2)                 # el contorno cae cada vez más: codo
+        yy = np.arange(h, dtype=np.float32)[:, None]
+        cov = np.clip(yy - top[None, :] + 1, 0, 1)
+        src = np.clip((d * 0.12).astype(int), 1, 12)
+        tex = a[:, src, :].copy()
+        tex[..., :3] *= (1 - 0.12 * (d / E) ** 1.5)[None, :, None]
+        tex[..., 3] = np.minimum(tex[..., 3], a[:, :1, 3]) * cov
+        out[:, :E] = tex
+        return out
+    a = lado(a); a = lado(a[:, ::-1])[:, ::-1]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+
 def _gancho_init():
     if _G: return _G
     import numpy as np, cv2
@@ -441,7 +468,8 @@ def _gancho_init():
     if DOC_VID:
         _G['doc_n'] = len([f for f in os.listdir(os.path.join(DOC_DIR, 'fr')) if f.endswith('.png')])
         _G['doc_cortes'] = json.load(open(os.path.join(DOC_DIR, 'cortes.json')))['cortes']
-    doc = Image.open(DOC_SRC).convert('RGBA'); dw = 640
+    doc0 = Image.open(DOC_SRC).convert('RGBA'); doc = _brazos(doc0)   # brazos completos, sin cortes
+    dw = round(640 * doc.width / doc0.width)
     _G['doc'] = doc.resize((dw, int(doc.height * dw / doc.width)), Image.LANCZOS)
     return _G
 
