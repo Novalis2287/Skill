@@ -1,100 +1,140 @@
 1
 00:00:00,600 --> 00:00:05,257
-¿Sabías que perder dientes puede cambiar la forma de tu cara?
+¿Por qué el rostro de algunas personas cambia de esta manera?
 
 2
-00:00:05,407 --> 00:00:07,993
-Las arrugas son cosa de la edad.
+00:00:05,407 --> 00:00:09,493
+Este aspecto envejecido tiene una causa muy concreta,
 
 3
-00:00:08,143 --> 00:00:12,514
-Esto no: es el hueso que se pierde cuando faltan dientes.
+00:00:09,443 --> 00:00:12,171
+y en muchos casos se puede evitar.
 
 4
-00:00:12,664 --> 00:00:16,536
-Soy el Dr. Martín Aguirre y te explico por qué.
+00:00:12,321 --> 00:00:14,693
+Soy el Dr. Martín Aguirre.
 
 5
-00:00:17,136 --> 00:00:19,221
-Todo empieza en el hueso.
+00:00:14,843 --> 00:00:19,000
+Esto ocurre, sobre todo, cuando se extraen los dientes
 
 6
-00:00:19,371 --> 00:00:22,886
-Cada diente está sujeto al hueso por su raíz.
+00:00:19,150 --> 00:00:23,379
+y se sustituyen por dentaduras postizas de quita y pon.
 
 7
-00:00:23,036 --> 00:00:26,693
-Al masticar, la raíz transmite fuerza al hueso,
+00:00:23,529 --> 00:00:26,900
+¿Cuál es la causa? ¿Y cómo se puede evitar?
 
 8
-00:00:26,643 --> 00:00:29,586
-y ese estímulo es lo que lo mantiene.
+00:00:27,500 --> 00:00:29,586
+Todo empieza en el hueso.
 
 9
-00:00:30,186 --> 00:00:33,486
-Cuando se extrae una pieza y no se repone,
+00:00:29,736 --> 00:00:33,250
+Cada diente está sujeto al hueso por su raíz.
 
 10
-00:00:33,436 --> 00:00:36,236
-ese hueso deja de recibir estímulo.
+00:00:33,400 --> 00:00:37,057
+Al masticar, la raíz transmite fuerza al hueso,
 
 11
-00:00:36,836 --> 00:00:39,064
-Y poco a poco se reabsorbe:
+00:00:37,007 --> 00:00:39,950
+y ese estímulo es lo que lo mantiene.
 
 12
-00:00:39,014 --> 00:00:41,029
-pierde altura y anchura.
+00:00:40,550 --> 00:00:43,850
+Cuando se extrae una pieza y no se repone,
 
 13
-00:00:41,179 --> 00:00:45,550
-Los cambios suelen ser más rápidos en los primeros meses.
+00:00:43,800 --> 00:00:46,600
+ese hueso deja de recibir estímulo.
 
 14
-00:00:46,150 --> 00:00:50,379
-Además, los dientes vecinos se inclinan hacia el hueco,
+00:00:47,200 --> 00:00:49,429
+Y poco a poco se reabsorbe:
 
 15
-00:00:50,329 --> 00:00:53,271
-y el molar superior puede ir bajando.
+00:00:49,379 --> 00:00:51,393
+pierde altura y anchura.
 
 16
-00:00:53,871 --> 00:00:56,957
-Con el tiempo, la mordida se desajusta.
+00:00:51,543 --> 00:00:55,914
+Los cambios suelen ser más rápidos en los primeros meses.
 
 17
-00:00:57,107 --> 00:01:00,121
-Y si más adelante quieres un implante,
+00:00:56,514 --> 00:01:00,743
+Además, los dientes vecinos se inclinan hacia el hueco,
 
 18
-00:01:00,071 --> 00:01:03,514
-puede faltar hueso y hacer falta un injerto.
+00:01:00,693 --> 00:01:03,636
+y el molar superior puede ir bajando.
 
 19
-00:01:04,114 --> 00:01:08,914
-Reponer la pieza a tiempo ayuda a que los dientes no se muevan.
+00:01:04,236 --> 00:01:07,321
+Con el tiempo, la mordida se desajusta.
 
 20
-00:01:09,064 --> 00:01:13,864
-Pero el hueso solo se mantiene si recibe la fuerza al masticar:
+00:01:07,471 --> 00:01:10,486
+Y si más adelante quieres un implante,
 
 21
-00:01:13,814 --> 00:01:19,257
-con tus propios dientes o con implantes, que la transmiten como la raíz.
+00:01:10,436 --> 00:01:13,879
+puede faltar hueso y hacer falta un injerto.
 
 22
-00:01:19,407 --> 00:01:25,064
-En cambio, las dentaduras removibles no lo estimulan y aceleran su pérdida.
+00:01:14,479 --> 00:01:19,707
+Y cuando se pierden todos los dientes, pasa lo mismo en toda la boca:
 
 23
-00:01:25,214 --> 00:01:28,729
-Cada caso es diferente: lo valoramos contigo.
+00:01:19,657 --> 00:01:23,386
+los maxilares se van atrofiando, arriba y abajo.
 
 24
-00:01:29,329 --> 00:01:33,057
-¿Te gustaría ver cómo podría cambiar tu sonrisa?
+00:01:23,536 --> 00:01:28,264
+Con una dentadura de quita y pon, que presiona sobre la encía,
 
 25
-00:01:33,207 --> 00:01:38,079
+00:01:28,214 --> 00:01:30,157
+esa pérdida se acelera.
+
+26
+00:01:30,307 --> 00:01:35,464
+La boca se cierra más, los labios pierden apoyo y la cara se acorta:
+
+27
+00:01:35,414 --> 00:01:38,286
+es el cambio que veías al principio.
+
+28
+00:01:38,886 --> 00:01:40,400
+¿Y cómo se evita?
+
+29
+00:01:40,550 --> 00:01:45,421
+Reponiendo la pieza a tiempo, para que los dientes no se muevan.
+
+30
+00:01:45,571 --> 00:01:50,514
+Porque el hueso solo se mantiene si recibe la fuerza al masticar:
+
+31
+00:01:50,464 --> 00:01:55,907
+con tus propios dientes o con implantes, que la transmiten como la raíz.
+
+32
+00:01:56,057 --> 00:02:02,000
+En cambio, las dentaduras de quita y pon no lo estimulan y aceleran su pérdida.
+
+33
+00:02:02,150 --> 00:02:05,664
+Cada caso es diferente: lo valoramos contigo.
+
+34
+00:02:06,264 --> 00:02:09,993
+¿Te gustaría ver cómo podría cambiar tu sonrisa?
+
+35
+00:02:10,143 --> 00:02:15,014
 Llámanos al 681 366 800.
 
