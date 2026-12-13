@@ -471,13 +471,19 @@ def _morph(k, u):
 DOC_ESC = 1.0; DOC_TOP = 60           # escala del clip 720x1280 y franja oscura superior a recortar
 DOC_CARA = (549, 1200)                # dónde queda la cara (x 394, y 500 del clip ampliado) en pantalla
 DOC_EXT = 70                          # brazo izquierdo reconstruido: columnas añadidas
+AV_BLUR = 6           # desenfoque del despacho del avatar
 AV_Y0 = 865          # en pantalla, la fila 0 de los fotogramas recortados del avatar (fila 450 del original)
 def _av_frame(te):
     """Avatar en vídeo: por debajo de CORTE_Y se ve el fotograma con su fondo del despacho; por encima,
     solo la silueta de la cabeza (máscara), sobre el fondo azul de la presentación."""
     from PIL import ImageFilter
     i = min(max(int(te * 25) + 1, 1), len(os.listdir(os.path.join(AV_DIR, 'fr'))))
-    fr_ = Image.open(os.path.join(AV_DIR, f'fr/{i:04d}.jpg')).convert('RGBA')
+    fr_ = Image.open(os.path.join(AV_DIR, f'fr/{i:04d}.jpg')).convert('RGB')
+    mc = os.path.join(AV_DIR, f'mask-cuerpo/{i:04d}.png')
+    if os.path.exists(mc):   # despacho ligeramente desenfocado detrás del doctor, que queda nítido
+        bl = fr_.filter(ImageFilter.GaussianBlur(AV_BLUR))
+        bl.paste(fr_, (0, 0), Image.open(mc).convert('L').filter(ImageFilter.GaussianBlur(1.5))); fr_ = bl
+    fr_ = fr_.convert('RGBA')
     c = CORTE_Y - AV_Y0
     a = Image.new('L', fr_.size, 0); a.paste(255, (0, c, fr_.width, fr_.height))
     m = Image.open(os.path.join(AV_DIR, f'mask/{i:04d}.png')).convert('L')
