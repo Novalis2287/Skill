@@ -75,6 +75,7 @@ GUION = [
     ('gancho', 'Esto ocurre, sobre todo, cuando se extraen los dientes', None),
     ('gancho', 'y se sustituyen por dentaduras postizas de quita y pon.', None),
     ('gancho', '¿Cuál es la causa? ¿Y cómo se puede evitar?', None),
+    ('gancho', 'Te lo explico con un caso real.', None),
     ('resumen', 'En resumen: el hueso se mantiene gracias a los dientes.', None),
     ('resumen', 'Al masticar, la raíz le transmite fuerza,', None),
     ('resumen', 'y ese estímulo es lo que lo mantiene.', None),
@@ -448,15 +449,15 @@ def frame_gancho(t):
     lm = lambda arr: (lerp(arr[1], arr[2], s2) if s2 > 0 else lerp(arr[0], arr[1], s1))
     sn, me = lm(SN_Y), lm(ME_Y)
     # zoom lento del 4 % y, al final, zoom a la mandíbula como puente al esquema
-    zb = ph(t, Q('¿Cuál es la ca', 1.0) - 0.2, T_DIENTE)
-    z = (1 + 0.04 * ph(t, 0, Q('¿Cuál es la ca', 1.0))) * (1 + 1.2 * zb * zb)
+    zb = ph(t, Q('Te lo explico', 1.0) - 0.2, T_DIENTE)
+    z = (1 + 0.04 * ph(t, 0, Q('Te lo explico', 1.0))) * (1 + 1.2 * zb * zb)
     ax, ay = 215 * PERF_S, 255 * PERF_S                  # ancla: mandíbula
     fw, fh = int(g['w'] * z), int(g['h'] * z)
     fz = face.resize((fw, fh), Image.LANCZOS)
     px, py = PERF_X0 + ax - ax * z, PERF_Y0 + ay - ay * z
     im = BG.copy().convert('RGBA')
     # doctor (provisional: foto fija hasta tener el vídeo)
-    da = 1 - ph(t, Q('¿Cuál es la ca', 1.0) - 0.3, T_DIENTE)
+    da = 1 - ph(t, Q('Te lo explico', 1.0) - 0.3, T_DIENTE)
     doc = g['doc']; dz = 1 + 0.02 * ph(t, 0, T_DIENTE)
     fo = g['fondo'].copy().convert('RGBA')
     if da < 1: fo.putalpha(int(255 * da))
@@ -513,7 +514,8 @@ def frame_gancho(t):
         d.text((W // 2, 232), txt, font=F(SM, 26), fill=col + (int(255 * a_),), anchor='mm')
     a0 = ph(t, 0.2, 0.6) * oa; f1 = ph(s1, 0.4, 0.6); f2 = ph(s2, 0.4, 0.6)
     pill('FALTA UNA PIEZA', WH, a0 * (1 - f1)); pill('FALTAN VARIAS', WH, a0 * f1 * (1 - f2)); f3 = ph(t, Q('y se sustituyen', 0.2), Q('y se sustituyen', 0.45))
-    pill('SIN DIENTES', AMB, a0 * f2 * (1 - f3)); pill('DENTADURA DE QUITA Y PON', AMB, a0 * f3)
+    f4 = ph(t, Q('Te lo explico', 0.05), Q('Te lo explico', 0.3))
+    pill('SIN DIENTES', AMB, a0 * f2 * (1 - f3)); pill('DENTADURA DE QUITA Y PON', AMB, a0 * f3 * (1 - f4)); pill('A CONTINUACIÓN · UN CASO REAL', AMB, a0 * f4)
     d.text((W // 2, PERF_Y0 + g['h'] - 30), 'Caso avanzado · imagen ilustrativa', font=F(SM, 20), fill=SUBC + (int(220 * f2 * oa),), anchor='ma')
     if 'doctor.png' not in DOC_SRC:   # aviso de simulación mientras no hay vídeo del doctor
         d.rounded_rectangle([250, 48, 830, 92], radius=22, fill=PILL + (int(210 * da),))
@@ -777,7 +779,6 @@ def frame_carmen(t):
     dd = ImageDraw.Draw(im, 'RGBA')
     tag(dd, SECC['carmen'], 150, a0)
     _pill(dd, (W // 2, CY0 + 50), 'AÑOS CON DENTADURAS DE QUITA Y PON', WH, ph(t, Q('Llevó muchos', 0.0), Q('Llevó muchos', 0.3)) * (1 - la))
-    dd.text((W // 2, 1560), 'Caso real · publicado con su consentimiento', font=F(SM, 20), fill=SUBC + (int(200 * a0),), anchor='ma')
     return im
 
 def frame_resultado(t):
@@ -810,7 +811,8 @@ def frame_final(t):
     tag(d, SECC['consejo'], 150, a0 * (1 - lc))
     if lc > 0:
         lg = LOGO.resize((200, int(200 * LOGO.height / LOGO.width)), Image.LANCZOS)
-        lg.putalpha(lg.getchannel('A').point(lambda v: int(v * lc))); im.paste(lg, ((W - 200) // 2, 140), lg)
+        la_ = ph(t, T_CIERRE + 0.2, T_CIERRE + 1.8)   # el logo aparece poco a poco
+        lg.putalpha(lg.getchannel('A').point(lambda v: int(v * la_))); im.paste(lg, ((W - 200) // 2, 100 + int(12 * (1 - la_))), lg)
         fN = F('Anton-Regular.woff', 104); grs = ['681', '366', '800']; gap = 30
         bbs = [d.textbbox((0, 0), g, font=fN) for g in grs]; ws = [b[2] - b[0] for b in bbs]; x = (W - sum(ws) - gap * 2) / 2
         t_ph = Q('Llámanos al ', 0.0)
