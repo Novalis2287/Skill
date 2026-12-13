@@ -481,9 +481,20 @@ def _av_t(t):
     """Tiempo del vídeo del avatar que corresponde al instante t del montaje: cada frase del gancho
     (TIEMPOS, voz de ElevenLabs) se lleva a la misma frase en el avatar (DOC_T) para que cuadren los labios."""
     n = len(DOC_T); xs = [0.0]; ys = [0.0]
-    for (a_, _), (A_, _) in zip(TIEMPOS[:n], DOC_T):
-        if a_ > xs[-1] and A_ > ys[-1]: xs.append(a_); ys.append(A_)
-    xs.append(TIEMPOS[n - 1][1]); ys.append(DOC_T[-1][1])
+    sj = os.path.join(AV_DIR, 'sincro.json')   # palabra a palabra: [inicio voz, inicio avatar, fin voz, fin avatar]
+    if os.path.exists(sj) and 'sincro' not in _G:
+        pr = json.load(open(sj)); off = TIEMPOS[0][0] - pr[0][0]; kn = []
+        for q, (e0, a0, e1, a1) in enumerate(pr):
+            if q: kn.append((e0 + off, a0))
+            kn.append((e1 + off, a1))
+        _G['sincro'] = kn
+    if 'sincro' in _G:
+        for x_, y_ in _G['sincro']:
+            if x_ > xs[-1] + 0.02 and y_ > ys[-1] + 0.02: xs.append(x_); ys.append(y_)
+    else:
+        for (a_, _), (A_, _) in zip(TIEMPOS[:n], DOC_T):
+            if a_ > xs[-1] and A_ > ys[-1]: xs.append(a_); ys.append(A_)
+        xs.append(TIEMPOS[n - 1][1]); ys.append(DOC_T[-1][1])
     if t >= xs[-1]: return ys[-1] + (t - xs[-1])
     import numpy as np
     return float(np.interp(t, xs, ys))
