@@ -75,7 +75,7 @@ GUION = [
     ('gancho', 'Esto ocurre, sobre todo, cuando se extraen los dientes', None),
     ('gancho', 'y se sustituyen por dentaduras postizas de quita y pon.', None),
     ('gancho', '¿Cuál es la causa y cómo se puede evitar?', None),
-    ('gancho', 'Te lo explico con un caso real.', None),
+    ('gancho', 'Te lo explico con el caso de Carmen.', None),
     ('resumen', 'El hueso se mantiene gracias a los dientes.', None),
     ('resumen', 'Al masticar, la raíz le transmite fuerza,', None),
     ('resumen', 'y ese estímulo es lo que lo mantiene.', None),
@@ -94,8 +94,8 @@ GUION = [
     ('consejo', 'Mi consejo: siempre que sea posible, evita las dentaduras de quita y pon,', None),
     ('consejo', 'para no perder hueso y no comprometer la armonía de tu rostro.', None),
     ('consejo', 'Cada caso es diferente: lo valoramos contigo.', None),
-    ('cierre', 'Novalis: hacemos sonrisas… cumplimos sueños.', None),
-    ('cierre', 'Llámanos al 681 366 800.', 'Llámanos al seis, ocho, uno, tres, seis, seis, ocho, cero, cero.'),
+    ('cierre', '¿Te gustaría tener la sonrisa de tus sueños?', None),
+    ('cierre', 'Llámanos o escríbenos al 681 366 800.', 'Llámanos o escríbenos al seis, ocho, uno, tres, seis, seis, ocho, cero, cero.'),
 ]
 VOZ = [v or c for _, c, v in GUION]
 TEXTO_VOZ = ' '.join(VOZ)
@@ -104,8 +104,8 @@ TEXTO_VOZ = ' '.join(VOZ)
 # el gancho usa su voz real; DOC_T son las frases del gancho medidas en el clip editado.
 DOC_DIR = os.path.join(SAL, 'src/doctor'); DOC_OFF = 0.4
 DOC_VID = os.path.exists(os.path.join(DOC_DIR, 'fr/0001.png'))
-DOC_T = [(0.15, 4.0), (4.35, 7.45), (7.85, 10.3), (10.65, 12.45), (12.75, 18.1), (18.45, 21.75), (22.1, 24.65), (25.05, 26.9)]
-DOC_DUR = 27.15
+DOC_T = [(0.15, 4.0), (4.35, 7.45), (7.85, 10.3), (10.65, 12.45), (12.75, 18.1), (18.45, 21.75), (22.1, 24.65)]
+DOC_DUR = 24.75     # «Te lo explico con el caso de Carmen» ya no es del doctor: va con la voz de ElevenLabs
 
 def estimar():
     t = 0.6; out = []; prev = None
@@ -511,7 +511,7 @@ def frame_gancho(t):
     px, py = PERF_X0 + ax - ax * z, PERF_Y0 + ay - ay * z
     im = BG.copy().convert('RGBA')
     # doctor (provisional: foto fija hasta tener el vídeo)
-    da = 1 - ph(t, Q('Te lo explico', 1.0) - 0.3, T_DIENTE)
+    da = 1 - ph(t, DOC_DUR + DOC_OFF - 0.1, DOC_DUR + DOC_OFF + 0.5) if DOC_VID else 1 - ph(t, Q('Te lo explico', 1.0) - 0.3, T_DIENTE)
     doc = g['doc']; dz = 1 + 0.02 * ph(t, 0, T_DIENTE)
     fo = g['fondo'].copy().convert('RGBA')
     if da < 1: fo.putalpha(int(255 * da))
@@ -574,7 +574,7 @@ def frame_gancho(t):
     a0 = ph(t, 0.2, 0.6) * oa; f1 = ph(s1, 0.4, 0.6); f2 = ph(s2, 0.4, 0.6)
     pill('FALTA UNA PIEZA', WH, a0 * (1 - f1)); pill('FALTAN VARIAS', WH, a0 * f1 * (1 - f2)); f3 = ph(t, Q('y se sustituyen', 0.2), Q('y se sustituyen', 0.45))
     f4 = ph(t, Q('Te lo explico', 0.05), Q('Te lo explico', 0.3))
-    pill('SIN DIENTES', AMB, a0 * f2 * (1 - f3)); pill('DENTADURA DE QUITA Y PON', AMB, a0 * f3 * (1 - f4)); pill('A CONTINUACIÓN · UN CASO REAL', AMB, a0 * f4)
+    pill('SIN DIENTES', AMB, a0 * f2 * (1 - f3)); pill('DENTADURA DE QUITA Y PON', AMB, a0 * f3 * (1 - f4)); pill('EL CASO DE CARMEN', AMB, a0 * f4)
     d.text((W // 2, PERF_Y0 + g['h'] - 30), 'Caso avanzado · imagen ilustrativa', font=F(SM, 20), fill=SUBC + (int(220 * f2 * oa),), anchor='ma')
     if 'doctor.png' not in DOC_SRC and not DOC_VID:   # aviso de simulación mientras no hay vídeo del doctor
         d.rounded_rectangle([250, 48, 830, 92], radius=22, fill=PILL + (int(210 * da),))
@@ -787,12 +787,13 @@ def frame_cierre(t):
     la = ph(lt, 0.2, 1.8)
     lg = LOGO.copy(); lg.putalpha(lg.getchannel('A').point(lambda v: int(v * la)))
     im.paste(lg, ((W - LOGO.width) // 2, 560 + int(14 * (1 - la))), lg)
-    a2 = ph(t, Q('Novalis: hacemos', 0.0), Q('Novalis: hacemos', 0.3)); a3 = ph(t, Q('Novalis: hacemos', 0.45), Q('Novalis: hacemos', 0.75))
-    d.text((W // 2, 830), 'Hacemos sonrisas...', font=fCap, fill=WH + (int(255 * a2),), anchor='ma')
-    d.text((W // 2, 890), '...cumplimos sueños', font=fCap, fill=AMB + (int(255 * a3),), anchor='ma')
+    a2 = ph(t, Q('¿Te gustaría', 0.0), Q('¿Te gustaría', 0.3)); a3 = ph(t, Q('Llámanos o', 0.0), Q('Llámanos o', 0.25))
+    d.text((W // 2, 830), '¿Te gustaría tener', font=fCap, fill=WH + (int(255 * a2),), anchor='ma')
+    d.text((W // 2, 890), 'la sonrisa de tus sueños?', font=fCap, fill=WH + (int(255 * a2),), anchor='ma')
+    d.text((W // 2, 960), 'LLÁMANOS O ESCRÍBENOS', font=F(SM, 26), fill=SUBC + (int(255 * a3),), anchor='ma')
     fN = F('Anton-Regular.woff', 120); grs = ['681', '366', '800']; gap = 34
     bbs = [d.textbbox((0, 0), g, font=fN) for g in grs]; ws = [b[2] - b[0] for b in bbs]; x = (W - sum(ws) - gap * 2) / 2
-    t_ph = Q('Llámanos al ', 0.0)   # las cifras entran cuando la voz dice el teléfono
+    t_ph = Q('Llámanos o', 0.45)   # las cifras entran cuando la voz dice el teléfono
     for i, (g, wg) in enumerate(zip(grs, ws)):
         t0 = t_ph + 0.2 + 0.9 * i; ag = ph(t, t0, t0 + 0.25)
         if ag <= 0: x += wg + gap; continue
@@ -800,7 +801,7 @@ def frame_cierre(t):
         p2 = max(0, min(1, (t - (t_ph + 3.4 + 0.45 * i)) / 0.45)); sc += 0.10 * math.sin(math.pi * p2)
         gi = Image.new('RGBA', (int(wg) + 40, 190)); ImageDraw.Draw(gi).text((20 - bbs[i][0], 10), g, font=fN, fill=AMB + (int(255 * ag),))
         gi = gi.resize((int(gi.width * sc), int(gi.height * sc)), Image.LANCZOS)
-        im.paste(gi, (int(x + wg / 2 - gi.width / 2), int(1060 - gi.height / 2)), gi); x += wg + gap
+        im.paste(gi, (int(x + wg / 2 - gi.width / 2), int(1100 - gi.height / 2)), gi); x += wg + gap
     al = ph(lt, 0.6, 1.4)
     d.text((W // 2, 1740), 'Contenido informativo. No sustituye la valoración de tu odontólogo.', font=F(SM, 18), fill=SUBC + (int(220 * al),), anchor='ma')
     d.text((W // 2, 1772), 'Cada caso es diferente y los resultados pueden variar.', font=F(SM, 18), fill=SUBC + (int(220 * al),), anchor='ma')
