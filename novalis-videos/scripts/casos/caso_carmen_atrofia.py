@@ -441,7 +441,8 @@ def _gancho_init():
     if DOC_VID:
         _G['doc_n'] = len([f for f in os.listdir(os.path.join(DOC_DIR, 'fr')) if f.endswith('.png')])
         _G['doc_cortes'] = json.load(open(os.path.join(DOC_DIR, 'cortes.json')))['cortes']
-    doc = Image.open(DOC_SRC).convert('RGBA'); dw = 640
+    doc = Image.open(DOC_SRC).convert('RGBA')
+    dw = doc.width if 'doctor.png' in DOC_SRC else 640   # src/doctor.png ya viene a su tamaño
     _G['doc'] = doc.resize((dw, int(doc.height * dw / doc.width)), Image.LANCZOS)
     return _G
 
