@@ -103,7 +103,9 @@ TEXTO_VOZ = ' '.join(VOZ)
 # Vídeo del doctor (croma, ya cortado en src/doctor/editado.mp4, fotogramas en src/doctor/fr/):
 # el gancho usa su voz real; DOC_T son las frases del gancho medidas en el clip editado.
 DOC_DIR = os.path.join(SAL, 'src/doctor'); DOC_OFF = 0.4
-DOC_VID = os.path.exists(os.path.join(DOC_DIR, 'fr/0001.png'))
+# Por defecto el gancho usa el avatar (imagen fija del doctor) y la voz de ElevenLabs para todo el texto.
+# Con DOCTOR_VIDEO=1 se usa el vídeo grabado con su voz real.
+DOC_VID = os.environ.get('DOCTOR_VIDEO') == '1' and os.path.exists(os.path.join(DOC_DIR, 'fr/0001.png'))
 DOC_T = [(0.15, 4.0), (4.35, 7.45), (7.85, 10.3), (10.65, 12.45), (12.75, 18.1), (18.45, 21.75), (22.1, 24.65)]
 DOC_DUR = 24.75     # «Te lo explico con el caso de Carmen» ya no es del doctor: va con la voz de ElevenLabs
 
@@ -576,7 +578,7 @@ def frame_gancho(t):
     f4 = ph(t, Q('Te lo explico', 0.05), Q('Te lo explico', 0.3))
     pill('SIN DIENTES', AMB, a0 * f2 * (1 - f3)); pill('DENTADURA DE QUITA Y PON', AMB, a0 * f3 * (1 - f4)); pill('EL CASO DE CARMEN', AMB, a0 * f4)
     d.text((W // 2, PERF_Y0 + g['h'] - 30), 'Caso avanzado · imagen ilustrativa', font=F(SM, 20), fill=SUBC + (int(220 * f2 * oa),), anchor='ma')
-    if 'doctor.png' not in DOC_SRC and not DOC_VID:   # aviso de simulación mientras no hay vídeo del doctor
+    if False:   # (aviso de simulación retirado: el avatar es la versión elegida)
         d.rounded_rectangle([250, 48, 830, 92], radius=22, fill=PILL + (int(210 * da),))
         d.text((W // 2, 70), 'SIMULACIÓN · VÍDEO POR GRABAR', font=F(SM, 20), fill=AMB + (int(255 * da),), anchor='mm')
     return im.convert('RGB')
