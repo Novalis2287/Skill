@@ -638,10 +638,15 @@ def _dentaduras(cu_pts, cl_pts, x0=396, x1=790):
     los dientes ondulado. Al reabsorberse el hueso, la silueta sigue a la cresta."""
     yu = lambda x: _interp(cu_pts, x); yl = lambda x: _interp(cl_pts, x)
     oc = lambda x: (yu(x) + yl(x)) / 2
-    t0, t1 = DIENTES_X[0][0] - DIENTES_X[0][1] / 2, DIENTES_X[-1][0] + DIENTES_X[-1][1] / 2
+    # la base no sale de las crestas (al reabsorberse y girar la mandíbula, se acortan)
+    x0 = int(max(x0, min(p[0] for p in cu_pts) + 6, min(p[0] for p in cl_pts) + 6))
+    x1 = int(min(x1, max(p[0] for p in cu_pts) + 20, max(p[0] for p in cl_pts) + 20))
+    a_, b_ = DIENTES_X[0][0] - DIENTES_X[0][1] / 2, DIENTES_X[-1][0] + DIENTES_X[-1][1] / 2
+    t0, t1 = x0 - 4, x1 - 20
+    dts = [(t0 + (cx - a_) * (t1 - t0) / (b_ - a_), w * (t1 - t0) / (b_ - a_)) for cx, w in DIENTES_X]
     def borde(sg):   # borde de masticación, de delante hacia atrás
         pts = []
-        for cx, w in DIENTES_X[::-1]:
+        for cx, w in dts[::-1]:
             for k in range(9):
                 u = k / 8; x = cx + w / 2 - w * u
                 pts.append((x, oc(x) - sg * (3 + 7 * (1 - math.sin(math.pi * u)))))
@@ -661,11 +666,11 @@ def frame_atrofia(t):
     den = ph(t, Q(k2, 0.0), Q(k2, 0.4)); press = ph(t, Q(k2, 0.35), Q(k2, 0.7)) * (1 - ph(t, Q(k4, 0.0), Q(k4, 0.3)))
     ur = 0.5 * ph(t, Q(k1, 0.0), Q(k1, 1.0)) + 0.5 * ph(t, Q(k2, 0.6), Q(k3, 1.0))   # reabsorción
     uc = ph(t, Q(k4, 0.0), Q(k4, 0.9))                                  # cierre y perfil
-    ang = -4.0 * uc
+    ang = -9.0 * uc
     R = lambda p: rot(p, ATM, ang)
     # --- maxilar (fijo; la cresta sube y retrocede)
-    mx = [((x - 28 * ur) if i in MAX_CREST and i <= 7 else x, (y - 62 * ur) if i in MAX_CREST else y) for i, (x, y) in enumerate(MAXILAR)]
-    md = [(x, (y + 70 * ur) if i in MAND_CREST else y) for i, (x, y) in enumerate(MANDIB)]
+    mx = [((x - 55 * ur) if i in MAX_CREST and i <= 7 else x, (y - 88 * ur) if i in MAX_CREST else y) for i, (x, y) in enumerate(MAXILAR)]
+    md = [(x, (y + 92 * ur) if i in MAND_CREST else y) for i, (x, y) in enumerate(MANDIB)]
     md = [R(p) for p in md]
     for poly in (mx, md):
         cp = catmull(poly, True, 6)
@@ -701,19 +706,28 @@ def frame_atrofia(t):
             idx = list(MAX_CREST if orig is MAXILAR else MAND_CREST)
             o = [orig[i] if rr is None else rr(orig[i]) for i in idx]; n_ = [now[i] for i in idx]
             region = catmull(o, False, 6) + catmull(n_[::-1], False, 6)
-            d.polygon([S(p) for p in region], fill=AMB + (A(a0 * 0.42 * ph(ur, 0.02, 0.3)),))
+            d.polygon([S(p) for p in region], fill=AMB + (A(a0 * 0.30 * ph(ur, 0.02, 0.3)),))
             dpath(d, catmull(o, False, 6), WH, a0 * 0.9 * ph(ur, 0.02, 0.2), 3, 10, 8)
+    if den > 0:   # contorno de las dentaduras por encima de la zona ámbar
+        for poly in _dentaduras([mx[i] for i in MAX_CREST], [md[i] for i in MAND_CREST]):
+            pline(d, poly + [poly[0]], WH, a0 * den, 4)
     # --- perfil blando: los labios pierden apoyo, el mentón sube y avanza
     pf = []
     for i, (x, y) in enumerate(PERF_LAT):
         q = (x, y)
-        if i in P_LIP_U: q = (x - 24 * uc, y)
+        if i in P_LIP_U: q = (x - 40 * uc, y)
         if i >= P_LOW0:
             q = rot(q, ATM, ang * {9: 0.2, 10: 0.4, 11: 0.6, 12: 0.8}.get(i, 1.0))
             if i in (9, 10, 11): q = (q[0] - 30 * uc, q[1])
         pf.append(q)
     if uc > 0: dpath(d, catmull(PERF_LAT[6:], False, 6), WH, a0 * 0.45 * ph(uc, 0, 0.3), 2, 8, 8)
     pline(d, catmull(pf, False, 8), WH, a0, 4)
+    # referencia vertical desde el labio superior: el mentón queda por delante
+    if uc > 0.05:
+        xl_ = pf[P_LIP_U[0]][0]; xm_ = max(p[0] for p in pf[12:16])
+        dpath(d, [(xl_, pf[P_LIP_U[0]][1] - 30), (xl_, pf[14][1] + 40)], AMB, a0 * ph(uc, 0.3, 0.8) * 0.9, 3, 10, 8)
+        if xm_ > xl_ + 6:
+            yy = pf[14][1] + 20; arrow(d, (xl_ + 4, yy), (xm_ + 4, yy), AMB, a0 * ph(uc, 0.5, 1.0), 4, 12)
     # cota del tercio inferior (subnasal -> mentón blando)
     X = 1000; ysn = PERF_LAT[5][1]; yme = pf[15][1]
     col = AMB if uc > 0.05 else WH
@@ -724,7 +738,7 @@ def frame_atrofia(t):
     label(d, (600, mx[9][1] - 10), (250, 300), 'MAXILAR SUPERIOR', 'se reabsorbe hacia arriba', AMB, ph(t, Q(k1, 0.1), Q(k1, 0.5)) * (1 - ph(t, Q(k2, 0.0), Q(k2, 0.3))))
     label(d, R((560, md[8][1] + 20)), (270, 1135), 'MANDÍBULA', 'pierde altura', AMB, ph(t, Q(k1, 0.4), Q(k1, 0.8)) * (1 - ph(t, Q(k2, 0.0), Q(k2, 0.3))))
     label(d, R((700, CL - 20)), (300, 1135), 'DENTADURA DE QUITA Y PON', 'presiona la encía', AMB, ph(t, Q(k2, 0.2), Q(k2, 0.6)) * (1 - ph(t, Q(k4, 0.0), Q(k4, 0.3))))
-    label(d, (X - 4, (ysn + yme) / 2), (860, 1135), 'CARA MÁS CORTA', 'labios sin apoyo', AMB, ph(t, Q(k4, 0.3), Q(k4, 0.8)))
+    label(d, (X - 4, (ysn + yme) / 2), (860, 1135), 'CARA MÁS CORTA', 'el mentón avanza', AMB, ph(t, Q(k4, 0.3), Q(k4, 0.8)))
     base_ = BG.copy().convert('RGBA'); base_.alpha_composite(ov.resize((W, HH), Image.LANCZOS))
     base_ = base_.convert('RGB'); dd = ImageDraw.Draw(base_, 'RGBA'); dd._image = base_
     tag(dd, SECC['atrofia'], 150, a0)
