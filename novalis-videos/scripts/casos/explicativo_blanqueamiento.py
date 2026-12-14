@@ -62,11 +62,12 @@ for y in range(H):
 # ------------------------------------------------------------------ guion
 # (sección, subtítulo, texto para la voz). Una frase = un subtítulo.
 SECC = {'gancho': 'BLANQUEAMIENTO DENTAL', 'mito': '¿MITO O REALIDAD?', 'como': 'CÓMO ACTÚA EL BLANQUEAMIENTO',
-        'control': 'SIEMPRE CON CONTROL PROFESIONAL', 'caso': 'ANTES Y DESPUÉS · CASO REAL', 'cierre': ''}
+        'peligro': 'CUIDADO SIN SUPERVISIÓN', 'control': 'SIEMPRE CON CONTROL PROFESIONAL', 'caso': 'ANTES Y DESPUÉS · CASO REAL', 'cierre': ''}
 GUION = [
     ('gancho', '¿El blanqueamiento desgasta tu esmalte?', None),
     ('gancho', 'Es una de las dudas que más me preguntan en consulta.', None),
-    ('gancho', 'Soy el Dr. Martín Aguirre y hoy te cuento la verdad.', 'Soy el doctor Martín Aguirre y hoy te cuento la verdad.'),
+    ('gancho', 'Soy el Dr. Martín Aguirre y hoy te cuento todos los detalles sobre el blanqueamiento dental.',
+     'Soy el doctor Martín Aguirre y hoy te cuento todos los detalles sobre el blanqueamiento dental.'),
     ('mito', 'La respuesta corta es no.', None),
     ('mito', 'Un blanqueamiento bien indicado no lima ni pule el diente:', None),
     ('mito', 'no le quita esmalte.', None),
@@ -76,7 +77,11 @@ GUION = [
     ('como', 'Allí los oxida y los rompe en partículas más pequeñas,', None),
     ('como', 'que se eliminan y dejan de verse.', None),
     ('como', 'El esmalte sigue ahí: cambia el color, no la estructura.', None),
-    ('control', 'Eso sí: siempre debe indicarlo y controlarlo un odontólogo o higienista.', None),
+    ('peligro', 'Ahora, algo muy importante: blanquear sin supervisión puede ser peligroso.', None),
+    ('peligro', 'Si hay caries, encías inflamadas o empastes en mal estado,', None),
+    ('peligro', 'el gel puede empeorar mucho el problema que ya existe.', None),
+    ('peligro', 'Por eso, NO te hagas blanqueamientos caseros por tu cuenta.', 'Por eso, no te hagas blanqueamientos caseros por tu cuenta.'),
+    ('control', 'Siempre debe indicarlo y controlarlo un odontólogo o higienista.', None),
     ('control', 'Antes hay que revisar caries, encías y empastes,', None),
     ('control', 'y durante el tratamiento hay que hacer controles cada 15 días.', 'y durante el tratamiento hay que hacer controles cada quince días.'),
     ('control', 'Puede aparecer algo de sensibilidad, normalmente pasajera.', None),
@@ -84,7 +89,8 @@ GUION = [
     ('control', 'y usar una pasta de dientes con nitrato potásico.', None),
     ('caso', 'Mira este caso real.', None),
     ('caso', 'Partimos de un color A2.', 'Partimos de un color A dos.'),
-    ('caso', 'Con férulas en casa y en apenas un mes de tratamiento,', None),
+    ('caso', 'Con férulas en casa, pautadas y controladas en consulta,', None),
+    ('caso', 'y en apenas un mes de tratamiento,', None),
     ('caso', 'bajamos seis tonos: del A2 al 0M2.', 'bajamos seis tonos: del A dos al cero M dos.'),
     ('caso', 'Sin tocar la forma ni la superficie del diente.', None),
     ('cierre', '¿Te gustaría tener la sonrisa de tus sueños?', None),
@@ -118,11 +124,12 @@ def SEC_INI(sec): return P([g[0] for g in GUION].index(sec))
 
 T_MITO = SEC_INI('mito') - 0.25
 T_COMO = SEC_INI('como') - 0.25
+T_PELI = SEC_INI('peligro') - 0.25
 T_CTRL = SEC_INI('control') - 0.25
 T_CASO = SEC_INI('caso') - 0.25
 T_CIERRE = SEC_INI('cierre') - 0.25
 END = TIEMPOS[-1][1] + 3.5
-FADES = [T_MITO, T_COMO, T_CTRL, T_CASO, T_CIERRE]
+FADES = [T_MITO, T_COMO, T_PELI, T_CTRL, T_CASO, T_CIERRE]
 
 # ------------------------------------------------------------------ dibujo con supermuestreo
 K = 2
@@ -409,6 +416,57 @@ def frame_como(t):
     tag(dd, SECC['como'], 150, a0)
     return im
 
+# ------------------------------------------------------------------ peligro: blanquear sin supervisión
+CARIES = [(607 + (x - 607) * 1.7, 936 + (y - 866) * 1.7) for x, y in [(585, 845), (612, 832), (632, 850), (636, 880), (618, 902), (592, 898), (578, 872)]]
+def frame_peligro(t):
+    lt = t - T_PELI; a0 = ph(lt, 0, 0.4)
+    k1, k2, k3, k4 = 'Ahora, algo muy', 'Si hay caries', 'el gel puede empeorar', 'NO te hagas'
+    fin = ph(t, Q(k4, 0.0), Q(k4, 0.3))
+    im = BG.copy(); ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
+    ad = a0 * (1 - 0.75 * fin); top, h = 300, 760
+    diente(d, 540, top, h, ad)
+    ca = ph(t, Q(k2, 0.0), Q(k2, 0.3)) * ad          # caries en la corona
+    ga = ph(t, Q(k3, 0.0), Q(k3, 0.25)) * ad         # el gel entra por la caries hasta la pulpa
+    if ga > 0:
+        crown = [p for p in catmull([(540 + x * h, top + y * h) for x, y in _DT], closed=True) if p[1] > top + 0.52 * h]
+        gl = Image.new('RGBA', ov.size); ImageDraw.Draw(gl).polygon([S(p) for p in crown], fill=(200, 230, 255, A(ga * 0.22)))
+        ov.alpha_composite(gl)
+    if ca > 0:   # (después del gel: ImageDraw no mezcla, sobrescribe)
+        pts = catmull(CARIES, closed=True)
+        d.polygon([S(p) for p in pts], fill=(70, 45, 25, A(ca * 0.9)), outline=AMB + (A(ca),))
+        dring(d, (607, 936), 95, 88, AMB, ca * (1 - ph(t, Q(k3, 0.0), Q(k3, 0.3))), 4, 34)
+    if ga > 0:
+        path = [(600, 920), (585, 850), (565, 800), (548, 770)]
+        dpath(d, path, AMB, ga, 4, 10, 8)
+        for q in range(4):
+            uu = ((t - Q(k3, 0.0)) * 0.6 + q * 0.25) % 1
+            px = path[0][0] + (path[-1][0] - path[0][0]) * uu; py = path[0][1] + (path[-1][1] - path[0][1]) * uu
+            d.ellipse([S((px - 6, py - 6)), S((px + 6, py + 6))], fill=WH + (A(ga),))
+        pu = ph(t, Q(k3, 0.3), Q(k3, 0.6)) * ad
+        pul = catmull([(540 + x * h, top + y * h) for x, y in _PULPA])
+        gl = Image.new('RGBA', ov.size); ImageDraw.Draw(gl).polygon([S(p) for p in pul], fill=AMB + (A(pu * 0.55),))
+        ov.alpha_composite(gl); pline(d, pul + [pul[0]], AMB, pu, 4)
+        label(d, (548, 680), (830, 560), 'NERVIO IRRITADO', 'dolor e inflamación', AMB, pu * (1 - fin))
+    label(d, (650, 960), (830, 1180), 'CARIES', 'el gel entra por la lesión', AMB, ca * (1 - fin))
+    if fin > 0:                                       # señal de prohibido sobre un kit casero
+        cx, cy, r = 540, 600, 230
+        d.rounded_rectangle([S((cx - 70, cy - 150)), S((cx + 70, cy + 110))], 26 * K, outline=WH + (A(fin),), width=5 * K)
+        d.rectangle([S((cx - 40, cy + 110)), S((cx + 40, cy + 150))], outline=WH + (A(fin),), width=5 * K)
+        d.text(S((cx, cy - 30)), 'GEL', font=F(SM, 34 * K), fill=WH + (A(fin),), anchor='mm')
+        sc = 1 + 0.15 * math.sin(math.pi * min(1, max(0, (t - Q(k4, 0.0)) / 0.5))); rr = r * sc
+        d.ellipse([S((cx - rr, cy - rr)), S((cx + rr, cy + rr))], outline=AMB + (A(fin),), width=int(22 * K))
+        dx = rr * 0.707
+        d.line([S((cx - dx, cy - dx)), S((cx + dx, cy + dx))], fill=AMB + (A(fin),), width=int(22 * K))
+    im = _sobre(im, ov); dd = ImageDraw.Draw(im, 'RGBA')
+    tag(dd, SECC['peligro'], 150, a0)
+    _pill(dd, (W // 2, 230), 'SIN SUPERVISIÓN PROFESIONAL', AMB, ph(t, Q(k1, 0.4), Q(k1, 0.7)) * (1 - fin))
+    if fin > 0:
+        fA = F('Anton-Regular.woff', 96)
+        dd.text((W // 2, 900), 'NO A LOS', font=fA, fill=WH + (A(fin),), anchor='ma')
+        dd.text((W // 2, 1010), 'BLANQUEAMIENTOS', font=fA, fill=AMB + (A(fin),), anchor='ma')
+        dd.text((W // 2, 1120), 'CASEROS', font=fA, fill=AMB + (A(fin),), anchor='ma')
+    return im
+
 # ------------------------------------------------------------------ control profesional
 def frame_control(t):
     lt = t - T_CTRL; a0 = ph(lt, 0, 0.4)
@@ -417,7 +475,7 @@ def frame_control(t):
     dring(d, (540, 530), 140, 140, AMB, ph(lt, 0.4, 1.0), 5, 56)
     im = _sobre(im, ov); dd = ImageDraw.Draw(im, 'RGBA')
     tag(dd, SECC['control'], 150, a0)
-    legend(dd, [('ODONTÓLOGO O HIGIENISTA', 'lo indica y lo controla', AMB, Q('Eso sí', 0.3)),
+    legend(dd, [('ODONTÓLOGO O HIGIENISTA', 'lo indica y lo controla', AMB, Q('Siempre debe indicarlo', 0.3)),
                 ('REVISIÓN PREVIA', 'caries, encías y empastes', WH, Q('Antes hay que', 0.1)),
                 ('CONTROLES CADA 15 DÍAS', 'para seguir el caso', AMB, Q('y durante el trat', 0.3)),
                 ('SENSIBILIDAD', 'normalmente pasajera', WH, Q('Puede aparecer', 0.2)),
@@ -504,8 +562,9 @@ def frame_caso(t):
     im = _escala(im, t, us, ph(t, Q('Partimos de', 0.0), Q('Partimos de', 0.4)))
     dd = ImageDraw.Draw(im, 'RGBA')
     pa = ph(t, Q('Con férulas', 0.05), Q('Con férulas', 0.3)); pb = ph(t, Q('Con férulas', 0.5), Q('Con férulas', 0.75))
-    _pill(dd, (300, 1290), 'FÉRULAS EN CASA', WH, pa)
-    _pill(dd, (780, 1290), '1 MES', AMB, pb, 30)
+    pb = ph(t, Q('y en apenas un mes', 0.2), Q('y en apenas un mes', 0.5))
+    _pill(dd, (300, 1290), 'FÉRULAS EN CASA · CONTROLADAS', WH, pa)
+    _pill(dd, (840, 1290), '1 MES', AMB, pb, 30)
     _pill(dd, (W // 2, 1380), 'SIN TOCAR LA FORMA DEL DIENTE', WH, ph(t, Q('Sin tocar la forma', 0.1), Q('Sin tocar la forma', 0.4)))
     return im
 
@@ -542,7 +601,8 @@ LOGO = LOGO.resize((300, int(300 * LOGO.height / LOGO.width)), Image.LANCZOS)
 def frame(t):
     if t < T_MITO: im = frame_gancho(t)
     elif t < T_COMO: im = frame_mito(t)
-    elif t < T_CTRL: im = frame_como(t)
+    elif t < T_PELI: im = frame_como(t)
+    elif t < T_CTRL: im = frame_peligro(t)
     elif t < T_CASO: im = frame_control(t)
     elif t < T_CIERRE: im = frame_caso(t)
     else: im = frame_cierre(t)
