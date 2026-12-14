@@ -99,9 +99,18 @@ GUION = [
 VOZ = [v or c for _, c, v in GUION]
 TEXTO_VOZ = ' '.join(VOZ)
 
+# Avatar en vídeo para el gancho (src/avatar/avatar.mp4, 25 fps, con su voz): dice las 3 frases del gancho;
+# el resto va con la voz de ElevenLabs. fr/ = fotogramas recortados (filas 150–1080 del original), mask/ = silueta.
+AV_DIR = os.path.join(SAL, 'src/avatar'); AV_MP4 = os.path.join(AV_DIR, 'avatar.mp4')
+AV = os.path.exists(os.path.join(AV_DIR, 'fr/0001.jpg'))
+DOC_T = [(0.80, 2.98), (3.52, 6.40), (6.70, 11.60)]; DOC_DUR = 12.2; DOC_OFF = 0.3
+N_AV = len(DOC_T) if AV else 0
+
 def estimar():
     t = 0.6; out = []; prev = None
-    for (sec, cap, _), v in zip(GUION, VOZ):
+    for i, ((sec, cap, _), v) in enumerate(zip(GUION, VOZ)):
+        if i < N_AV:
+            a_, b_ = DOC_T[i]; out.append((a_ + DOC_OFF, b_ + DOC_OFF)); t = DOC_DUR + DOC_OFF; prev = sec; continue
         if prev and sec != prev: t += 0.45
         d = len(v) / 14.0
         out.append((t, t + d)); t += d + (0.25 if v.rstrip()[-1] in ',:' else 0.45)
@@ -304,23 +313,43 @@ def _gancho_init():
         _G['doc'] = Image.open(dp if os.path.exists(dp) else os.path.join(RAIZ, 'assets/presentador-silueta.png')).convert('RGBA')
     return _G
 
+AV_Y0, AV_BLUR = 1030, 2.5     # fila 0 de los fotogramas recortados en pantalla; desenfoque sutil del pasillo
+def _av_frame(te):
+    """Avatar: por debajo de CORTE_Y, el vídeo con su fondo ligeramente desenfocado y el doctor nítido;
+    por encima, solo la silueta de la cabeza sobre el azul."""
+    from PIL import ImageFilter
+    i = min(max(int(te * 25) + 1, 1), len(os.listdir(os.path.join(AV_DIR, 'fr'))))
+    fr_ = Image.open(os.path.join(AV_DIR, f'fr/{i:04d}.jpg')).convert('RGB')
+    mk = Image.open(os.path.join(AV_DIR, f'mask/{i:04d}.png')).convert('L')
+    bl = fr_.filter(ImageFilter.GaussianBlur(AV_BLUR)); bl.paste(fr_, (0, 0), mk.filter(ImageFilter.GaussianBlur(1.5)))
+    fr_ = bl.convert('RGBA'); c = CORTE_Y - AV_Y0
+    a = Image.new('L', fr_.size, 0); a.paste(255, (0, c, fr_.width, fr_.height))
+    a.paste(mk.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2)).crop((0, 0, fr_.width, c)), (0, 0))
+    fr_.putalpha(a)
+    return fr_
+
 def frame_gancho(t):
     g = _gancho_init(); a0 = ph(t, 0, 0.4)
     im = BG.copy()
-    c, _ = _carta(_foto('antes'), 940, 520, 0.5, 0.42, 1.12 * (1 + 0.04 * ph(t, 0, T_MITO)))
+    c, _ = _carta(_foto('antes'), 940, 470, 0.5, 0.42, 1.12 * (1 + 0.04 * ph(t, 0, T_MITO)))
     _pegar(im, c, 70, 220)
     da = 1 - ph(t, T_MITO - 0.6, T_MITO)
     im = im.convert('RGBA')
     fo = g['fondo'].convert('RGBA'); fo.putalpha(int(255 * da)); im.alpha_composite(fo, (0, CORTE_Y))
-    doc = g['doc'].copy()
-    if da < 1: doc.putalpha(doc.getchannel('A').point(lambda v: int(v * da)))
-    im.alpha_composite(doc, ((W - doc.width) // 2, 1030 + int((1 - da) * 40)))
+    if AV:
+        doc = _av_frame(t - DOC_OFF)
+        if da < 1: doc.putalpha(doc.getchannel('A').point(lambda v: int(v * da)))
+        im.alpha_composite(doc, (0, AV_Y0 + int((1 - da) * 40)))
+    else:
+        doc = g['doc'].copy()
+        if da < 1: doc.putalpha(doc.getchannel('A').point(lambda v: int(v * da)))
+        im.alpha_composite(doc, ((W - doc.width) // 2, 1030 + int((1 - da) * 40)))
     im = im.convert('RGB'); d = ImageDraw.Draw(im, 'RGBA')
     tag(d, SECC['gancho'], 150, a0)
     qa = ph(t, Q('¿El blanq', 0.0), Q('¿El blanq', 0.25)); fA = F('Anton-Regular.woff', 92)
-    d.text((W // 2, 790 + int(16 * (1 - qa))), '¿EL BLANQUEAMIENTO', font=fA, fill=WH + (A(qa),), anchor='ma')
+    d.text((W // 2, 725 + int(16 * (1 - qa))), '¿EL BLANQUEAMIENTO', font=fA, fill=WH + (A(qa),), anchor='ma')
     qb = ph(t, Q('¿El blanq', 0.35), Q('¿El blanq', 0.6))
-    d.text((W // 2, 900 + int(16 * (1 - qb))), 'DESGASTA TU ESMALTE?', font=fA, fill=AMB + (A(qb),), anchor='ma')
+    d.text((W // 2, 830 + int(16 * (1 - qb))), 'DESGASTA TU ESMALTE?', font=fA, fill=AMB + (A(qb),), anchor='ma')
     _pill(d, (W // 2, 280), 'CASO REAL AL FINAL', AMB, ph(t, Q('Soy el Dr', 0.5), Q('Soy el Dr', 0.8)))
     return im
 
@@ -638,19 +667,25 @@ def voz_externa(mp3):
     norm = lambda x: re.sub(r'[^a-zñ0-9]', '', unicodedata.normalize('NFD', x.lower()).encode('ascii', 'ignore').decode()) if x else ''
     ws = [(norm(x.word), x.start, x.end) for sg in segs for x in sg.words]
     starts, pos = [], 0
-    for i in range(len(GUION)):
+    for i in range(N_AV, len(GUION)):
         k = [norm(x) for x in VOZ[i].split()[:2]]
         j = next(j for j in range(pos, len(ws) - 1) if ws[j][0] == k[0] and ws[j + 1][0].startswith(k[1][:4]))
         starts.append(j); pos = j + 1
-    ini = ws[starts[0]][1] - 0.15; off = 0.5 - ini
-    tiempos = []
+    ini = ws[starts[0]][1] - 0.15; off = (DOC_DUR + DOC_OFF + 0.7 if AV else 0.5) - ini
+    tiempos = [[a_ + DOC_OFF, b_ + DOC_OFF] for a_, b_ in DOC_T[:N_AV]]
     for q, j in enumerate(starts):
         jn = starts[q + 1] - 1 if q + 1 < len(starts) else len(ws) - 1
         tiempos.append([round(ws[j][1] + off, 3), round(ws[jn][2] + off, 3)])
     json.dump(tiempos, open(TJ, 'w'))
     dur = tiempos[-1][1] + 3.5
-    flt = f'[0:a]atrim=start={max(ini, 0):.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.05,adelay={int((max(ini, 0) + off) * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11,apad[o]'
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', mp3, '-filter_complex', flt, '-map', '[o]', '-t', f'{dur:.2f}', '-ar', '48000',
+    ini = max(ini, 0)
+    flt = f'[0:a]atrim=start={ini:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.05,adelay={int((ini + off) * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11[e]'
+    ins = ['-i', mp3]
+    if AV:
+        ins += ['-i', AV_MP4]
+        flt += f';[1:a]adelay={int(DOC_OFF * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11[d];[d][e]amix=inputs=2:normalize=0:duration=longest,apad[o]'
+    else: flt += ';[e]apad[o]'
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-filter_complex', flt, '-map', '[o]', '-t', f'{dur:.2f}', '-ar', '48000',
                     os.path.join(SAL, 'voz.wav')], check=True)
     print('voz lista:', round(tiempos[-1][1], 1), 's')
 
@@ -674,6 +709,11 @@ if __name__ == '__main__':
         out = os.path.join(SAL, NOMBRE + '.mp4'); voz = os.path.join(SAL, 'voz.wav'); con_voz = os.path.exists(voz) and os.path.exists(TJ)
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
         if con_voz: cmd += ['-i', voz, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest']
+        elif AV:   # sin la voz de ElevenLabs todavía: solo la voz del avatar en el gancho
+            dw_ = os.path.join(SAL, 'voz-cache', 'audio-avatar.wav'); os.makedirs(os.path.dirname(dw_), exist_ok=True)
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', AV_MP4, '-vn', '-af',
+                            f'adelay={int(DOC_OFF * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11,apad', '-t', f'{END:.2f}', '-ar', '48000', dw_], check=True)
+            cmd += ['-i', dw_, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest']
         cmd += ['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '15',
                 '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', out]
         subprocess.run(cmd, check=True); srt(os.path.join(SAL, NOMBRE + '.srt'))
@@ -684,7 +724,8 @@ if __name__ == '__main__':
         pv = os.path.join(SAL, 'prev'); os.makedirs(pv, exist_ok=True)
         for x in a[1:]: frame(float(x)).save(os.path.join(pv, f't{float(x):06.2f}.png'))
     elif a[0] == '--texto-voz':
-        open(os.path.join(SAL, 'texto-elevenlabs.txt'), 'w', encoding='utf-8').write(TEXTO_VOZ + '\n'); print(TEXTO_VOZ)
+        tv = ' '.join(VOZ[N_AV:])   # con avatar, el gancho ya lo dice él
+        open(os.path.join(SAL, 'texto-elevenlabs.txt'), 'w', encoding='utf-8').write(tv + '\n'); print(tv)
     elif a[0] == '--voz-externa': voz_externa(a[1])
     elif a[0] == '--tiempos':
         for (s, c, _), (x, y) in zip(GUION, TIEMPOS): print(f'{x:6.2f} {y:6.2f}  {s:13s} {c}')
