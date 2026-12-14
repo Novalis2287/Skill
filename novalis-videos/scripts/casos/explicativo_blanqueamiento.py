@@ -104,7 +104,10 @@ TEXTO_VOZ = ' '.join(VOZ)
 AV_DIR = os.path.join(SAL, 'src/avatar'); AV_MP4 = os.path.join(AV_DIR, 'avatar.mp4')
 AV = os.path.exists(os.path.join(AV_DIR, 'fr/0001.jpg'))
 DOC_T = [(0.80, 2.98), (3.52, 6.40), (6.70, 11.60)]; DOC_DUR = 12.2; DOC_OFF = 0.3
-N_AV = len(DOC_T) if AV else 0
+# Por defecto todo el audio es el de ElevenLabs (el avatar va en silencio y sus labios se reajustan palabra a
+# palabra a esa voz). AVATAR_VOZ=1 usa la voz propia del avatar en el gancho.
+AV_EL = AV and os.environ.get('AVATAR_VOZ') != '1'
+N_AV = len(DOC_T) if (AV and not AV_EL) else 0
 
 def estimar():
     t = 0.6; out = []; prev = None
@@ -314,6 +317,22 @@ def _gancho_init():
     return _G
 
 AV_Y0, AV_BLUR = 1030, 2.5     # fila 0 de los fotogramas recortados en pantalla; desenfoque sutil del pasillo
+def _av_t(t):
+    """Tiempo del vídeo del avatar para el instante t del montaje: cada palabra del gancho en la voz de
+    ElevenLabs se lleva a la misma palabra en el avatar (src/avatar/sincro.json:
+    [inicio voz, inicio avatar, fin voz, fin avatar]) para que cuadren los labios."""
+    import numpy as np
+    if 'sincro' not in _G:
+        pr = json.load(open(os.path.join(AV_DIR, 'sincro.json'))); off = TIEMPOS[0][0] - pr[0][0]
+        xs, ys = [0.0], [0.0]
+        for q, (e0, a0, e1, a1) in enumerate(pr):
+            for x_, y_ in ([(e0 + off, a0)] if q else []) + [(e1 + off, a1)]:
+                if x_ > xs[-1] + 0.02 and y_ > ys[-1] + 0.02: xs.append(x_); ys.append(y_)
+        _G['sincro'] = (xs, ys)
+    xs, ys = _G['sincro']
+    if t >= xs[-1]: return ys[-1] + (t - xs[-1])
+    return float(np.interp(t, xs, ys))
+
 def _av_frame(te):
     """Avatar: por debajo de CORTE_Y, el vídeo con su fondo ligeramente desenfocado y el doctor nítido;
     por encima, solo la silueta de la cabeza sobre el azul."""
@@ -337,7 +356,7 @@ def frame_gancho(t):
     im = im.convert('RGBA')
     fo = g['fondo'].convert('RGBA'); fo.putalpha(int(255 * da)); im.alpha_composite(fo, (0, CORTE_Y))
     if AV:
-        doc = _av_frame(t - DOC_OFF)
+        doc = _av_frame(_av_t(t) if AV_EL else t - DOC_OFF)
         if da < 1: doc.putalpha(doc.getchannel('A').point(lambda v: int(v * da)))
         im.alpha_composite(doc, (0, AV_Y0 + int((1 - da) * 40)))
     else:
@@ -669,9 +688,9 @@ def voz_externa(mp3):
     starts, pos = [], 0
     for i in range(N_AV, len(GUION)):
         k = [norm(x) for x in VOZ[i].split()[:2]]
-        j = next(j for j in range(pos, len(ws) - 1) if ws[j][0] == k[0] and ws[j + 1][0].startswith(k[1][:4]))
+        j = next(j for j in range(pos, len(ws) - 1) if ws[j][0] == k[0] and (ws[j + 1][0].startswith(k[1][:4]) or not ws[j + 1][0].isalpha()))
         starts.append(j); pos = j + 1
-    ini = ws[starts[0]][1] - 0.15; off = (DOC_DUR + DOC_OFF + 0.7 if AV else 0.5) - ini
+    ini = ws[starts[0]][1] - 0.15; off = (DOC_DUR + DOC_OFF + 0.7 if N_AV else 0.5) - ini
     tiempos = [[a_ + DOC_OFF, b_ + DOC_OFF] for a_, b_ in DOC_T[:N_AV]]
     for q, j in enumerate(starts):
         jn = starts[q + 1] - 1 if q + 1 < len(starts) else len(ws) - 1
@@ -681,7 +700,7 @@ def voz_externa(mp3):
     ini = max(ini, 0)
     flt = f'[0:a]atrim=start={ini:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.05,adelay={int((ini + off) * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11[e]'
     ins = ['-i', mp3]
-    if AV:
+    if AV and not AV_EL:
         ins += ['-i', AV_MP4]
         flt += f';[1:a]adelay={int(DOC_OFF * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11[d];[d][e]amix=inputs=2:normalize=0:duration=longest,apad[o]'
     else: flt += ';[e]apad[o]'
@@ -709,7 +728,7 @@ if __name__ == '__main__':
         out = os.path.join(SAL, NOMBRE + '.mp4'); voz = os.path.join(SAL, 'voz.wav'); con_voz = os.path.exists(voz) and os.path.exists(TJ)
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
         if con_voz: cmd += ['-i', voz, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest']
-        elif AV:   # sin la voz de ElevenLabs todavía: solo la voz del avatar en el gancho
+        elif AV and not AV_EL:   # sin la voz de ElevenLabs todavía: solo la voz del avatar en el gancho
             dw_ = os.path.join(SAL, 'voz-cache', 'audio-avatar.wav'); os.makedirs(os.path.dirname(dw_), exist_ok=True)
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', AV_MP4, '-vn', '-af',
                             f'adelay={int(DOC_OFF * 1000)}:all=1,loudnorm=I=-14:TP=-1.5:LRA=11,apad', '-t', f'{END:.2f}', '-ar', '48000', dw_], check=True)
