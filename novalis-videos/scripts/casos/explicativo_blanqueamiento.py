@@ -62,7 +62,7 @@ for y in range(H):
 # ------------------------------------------------------------------ guion
 # (sección, subtítulo, texto para la voz). Una frase = un subtítulo.
 SECC = {'gancho': 'BLANQUEAMIENTO DENTAL', 'mito': '¿MITO O REALIDAD?', 'como': 'CÓMO ACTÚA EL BLANQUEAMIENTO',
-        'control': 'SIEMPRE CON CONTROL PROFESIONAL', 'caso': 'UN CASO REAL, PASO A PASO', 'cierre': ''}
+        'control': 'SIEMPRE CON CONTROL PROFESIONAL', 'caso': 'ANTES Y DESPUÉS · CASO REAL', 'cierre': ''}
 GUION = [
     ('gancho', '¿El blanqueamiento desgasta tu esmalte?', None),
     ('gancho', 'Es una de las dudas que más me preguntan en consulta.', None),
@@ -78,13 +78,15 @@ GUION = [
     ('como', 'El esmalte sigue ahí: cambia el color, no la estructura.', None),
     ('control', 'Eso sí: siempre debe indicarlo y controlarlo un odontólogo o higienista.', None),
     ('control', 'Antes hay que revisar caries, encías y empastes,', None),
-    ('control', 'y ajustar el producto y el tiempo a cada caso.', None),
+    ('control', 'y durante el tratamiento hay que hacer controles cada 15 días.', 'y durante el tratamiento hay que hacer controles cada quince días.'),
     ('control', 'Puede aparecer algo de sensibilidad, normalmente pasajera.', None),
-    ('caso', 'Mira este caso, paso a paso.', None),
-    ('caso', 'Primero revisamos su boca y tomamos el color de partida: un A2.', 'Primero revisamos su boca y tomamos el color de partida: un A dos.'),
-    ('caso', 'Después, un blanqueamiento indicado y controlado.', None),
-    ('caso', 'Y este es el resultado: un 0M2, varios tonos más claro,', 'Y este es el resultado: un cero M dos, varios tonos más claro,'),
-    ('caso', 'sin tocar la forma ni la superficie del diente.', None),
+    ('control', 'Por eso yo recomiendo blanquear en días alternos, un día sí y otro no,', None),
+    ('control', 'y usar una pasta de dientes con nitrato potásico.', None),
+    ('caso', 'Mira este caso real.', None),
+    ('caso', 'Partimos de un color A2.', 'Partimos de un color A dos.'),
+    ('caso', 'Con férulas en casa y en apenas un mes de tratamiento,', None),
+    ('caso', 'bajamos seis tonos: del A2 al 0M2.', 'bajamos seis tonos: del A dos al cero M dos.'),
+    ('caso', 'Sin tocar la forma ni la superficie del diente.', None),
     ('cierre', '¿Te gustaría tener la sonrisa de tus sueños?', None),
     ('cierre', 'Llámanos o escríbenos al 681 366 800.', 'Llámanos o escríbenos al seis, ocho, uno, tres, seis, seis, ocho, cero, cero.'),
 ]
@@ -411,48 +413,100 @@ def frame_como(t):
 def frame_control(t):
     lt = t - T_CTRL; a0 = ph(lt, 0, 0.4)
     im = BG.copy(); ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
-    diente(d, 540, 230, 430, a0)
-    dring(d, (540, 560), 150, 150, AMB, ph(lt, 0.4, 1.0), 5, 56)
+    diente(d, 540, 220, 400, a0)
+    dring(d, (540, 530), 140, 140, AMB, ph(lt, 0.4, 1.0), 5, 56)
     im = _sobre(im, ov); dd = ImageDraw.Draw(im, 'RGBA')
     tag(dd, SECC['control'], 150, a0)
     legend(dd, [('ODONTÓLOGO O HIGIENISTA', 'lo indica y lo controla', AMB, Q('Eso sí', 0.3)),
                 ('REVISIÓN PREVIA', 'caries, encías y empastes', WH, Q('Antes hay que', 0.1)),
-                ('A LA MEDIDA DE CADA CASO', 'producto y tiempo', WH, Q('y ajustar', 0.1)),
-                ('SENSIBILIDAD', 'normalmente pasajera', WH, Q('Puede aparecer', 0.2))], 800, t, step=110)
+                ('CONTROLES CADA 15 DÍAS', 'para seguir el caso', AMB, Q('y durante el trat', 0.3)),
+                ('SENSIBILIDAD', 'normalmente pasajera', WH, Q('Puede aparecer', 0.2)),
+                ('DÍAS ALTERNOS', 'un día sí y otro no', AMB, Q('Por eso yo recomiendo', 0.3)),
+                ('PASTA CON NITRATO POTÁSICO', 'ayuda con la sensibilidad', AMB, Q('y usar una pasta', 0.3))], 730, t, step=100)
     return im
 
 # ------------------------------------------------------------------ caso real: antes / después paso a paso
 CX0, CY0, CW, CH = 70, 220, 940, 620
 TAB_A = (636, 445)                      # tablilla de color en la foto del antes (coordenadas del antes)
 TAB_D = (576, 440)                      # tablilla 0M2 del después, ya llevado a las coordenadas del antes
+C_A2, C_0M2 = (238, 196, 92), (255, 255, 255)
+BAR_X0, BAR_X1, BAR_Y = 150, 930, 1010
+
+def _escala(im, t, u, a):
+    """Barra de color A2 (amarillo) → 0M2 (blanco) con el marcador que se desliza, estela, contador
+    de tonos y destello al llegar."""
+    if a <= 0: return im
+    ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
+    x0, x1, y = BAR_X0, BAR_X1, BAR_Y; hh = 26
+    for i in range(x0, x1, 2):            # degradado
+        v = (i - x0) / (x1 - x0); c = tuple(int(lerp(p_, q_, v)) for p_, q_ in zip(C_A2, C_0M2))
+        d.line([S((i, y - hh)), S((i, y + hh))], fill=c + (A(a),), width=2 * K + 1)
+    m = Image.new('L', (W * K, H * K), 0)
+    ImageDraw.Draw(m).rounded_rectangle([S((x0, y - hh)), S((x1, y + hh))], hh * K, fill=255)
+    ov.putalpha(Image.composite(ov.getchannel('A'), Image.new('L', ov.size, 0), m))
+    d = ImageDraw.Draw(ov)
+    d.rounded_rectangle([S((x0, y - hh)), S((x1, y + hh))], hh * K, outline=WH + (A(a * 0.9),), width=2 * K)
+    for k_ in range(7):                   # 6 tonos = 7 marcas
+        xx = lerp(x0 + 30, x1 - 30, k_ / 6); pas = u * 6 >= k_ - 0.01
+        d.line([S((xx, y + hh + 10)), S((xx, y + hh + 26))], fill=(AMB if pas and u > 0 else WH) + (A(a * 0.8),), width=3 * K)
+    xm = lerp(x0 + 30, x1 - 30, u)
+    if 0 < u < 1:                         # estela
+        for q in range(14):
+            xt = xm - q * 14
+            if xt < x0 + 30: break
+            r = 18 - q; d.ellipse([S((xt - r, y - r)), S((xt + r, y + r))], fill=AMB + (A(a * 0.35 * (1 - q / 14)),))
+    r = 30 * (1 + 0.15 * math.sin(math.pi * u))
+    d.ellipse([S((xm - r - 8, y - r - 8)), S((xm + r + 8, y + r + 8))], fill=AMB + (A(a * 0.25),))
+    d.ellipse([S((xm - r, y - r)), S((xm + r, y + r))], fill=tuple(int(lerp(p_, q_, u)) for p_, q_ in zip(C_A2, C_0M2)) + (A(a),),
+              outline=AMB + (A(a),), width=5 * K)
+    arrow(d, (x0 + 110, y - 112), (x1 - 175, y - 112), WH, a * 0.7 * ph(u, 0.0, 0.2), 3, 16)
+    if u >= 1:                            # destello en 0M2
+        e = (t - _escala.t_fin); sp = max(0, min(1, e / 0.7))
+        for k_ in range(12):
+            ang = 2 * math.pi * k_ / 12; r0, r1 = 40 + 40 * sp, 60 + 70 * sp
+            pline(d, [(xm + r0 * math.cos(ang), y + r0 * math.sin(ang)), (xm + r1 * math.cos(ang), y + r1 * math.sin(ang))], WH, a * (1 - sp), 3)
+    im = _sobre(im, ov); dd = ImageDraw.Draw(im, 'RGBA'); fA = F('Anton-Regular.woff', 74)
+    dd.text((x0, y - 150), 'A2', font=fA, fill=C_A2 + (A(a),), anchor='la')
+    dd.text((x1, y - 150), '0M2', font=fA, fill=C_0M2 + (A(a * (0.5 + 0.5 * u)),), anchor='ra')
+    n = int(min(6, u * 6 + 0.01))
+    if u > 0:
+        sc = 1 + 0.18 * math.sin(math.pi * ((u * 6) % 1)) if u < 1 else 1.0
+        fN = F('Anton-Regular.woff', int(120 * sc))
+        dd.text((W // 2, y + 140), f'−{n} TONOS', font=fN, fill=AMB + (A(a),), anchor='mm')
+    return im
+_escala.t_fin = 0.0
+
 def frame_caso(t):
-    lt = t - T_CASO; a0 = ph(lt, 0, 0.4); kr = 'Y este es el resultado'
+    lt = t - T_CASO; a0 = ph(lt, 0, 0.4); kr = 'bajamos seis tonos'
     zoom = 1.0 * (1 + 0.04 * ph(lt, 0, END - T_CASO))
     ca, (x0, y0, k) = _carta(_foto('antes'), CW, CH, 0.5, 0.5, zoom); cd, _ = _carta(_foto('despues'), CW, CH, 0.5, 0.5, zoom)
-    u = ph(t, Q(kr, 0.0), Q(kr, 0.45)); xs = int(CW * (1 - u))
+    u = ph(t, Q(kr, 0.0), Q(kr, 0.75)); _escala.t_fin = Q(kr, 0.75)
+    us = u   # la foto y la barra de color avanzan a la vez
+    xs = int(CW * (1 - u))
     comp = ca.copy()
     if xs < CW: comp.paste(cd.crop((xs, 0, CW, CH)), (xs, 0))
     im = BG.copy(); _pegar(im, comp, CX0, CY0)
     m = lambda ox, oy: (CX0 + (ox - x0) / k, CY0 + (oy - y0) / k)
     ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
-    ra = ph(t, Q('Primero revisamos', 0.6), Q('Primero revisamos', 0.85))
+    ra = ph(t, Q('Partimos de', 0.2), Q('Partimos de', 0.6))
     tab, tabd = m(*TAB_A), m(*TAB_D)
-    dring(d, tab, 110, 150, WH, ra * (1 - ph(u, 0.0, 0.3)), 4, 50)
+    dring(d, tab, 110, 150, C_A2, ra * (1 - ph(u, 0.0, 0.3)), 4, 50)
     dring(d, tabd, 110, 150, AMB, ph(u, 0.7, 1.0), 4, 50)
-    if u < 0.6: label(d, (tab[0] - 70, tab[1] + 60), (260, CY0 + CH - 60), 'COLOR A2', 'color de partida', WH, ra * (1 - ph(u, 0.2, 0.5)))
-    label(d, (tabd[0] + 75, tabd[1] + 60), (830, CY0 + CH - 60), 'COLOR 0M2', 'tras el blanqueamiento', AMB, ph(u, 0.6, 1.0))
+    if u < 0.6: label(d, (tab[0] - 70, tab[1] + 60), (260, CY0 + CH - 60), 'COLOR A2', 'color de partida', C_A2, ra * (1 - ph(u, 0.2, 0.5)))
+    label(d, (tabd[0] + 75, tabd[1] + 60), (830, CY0 + CH - 60), 'COLOR 0M2', 'tras el blanqueamiento', WH, ph(u, 0.6, 1.0))
     im = _sobre(im, ov); dd = ImageDraw.Draw(im, 'RGBA')
     if 0 < u < 1:
         x = CX0 + xs; dd.line([x, CY0, x, CY0 + CH], fill=AMB + (255,), width=4)
         dd.ellipse([x - 22, CY0 + CH / 2 - 22, x + 22, CY0 + CH / 2 + 22], fill=AMB + (255,))
     _pill(dd, (CX0 + 120, CY0 + 50), 'ANTES', WH, a0 * (1 - ph(u, 0.6, 0.9)))
     _pill(dd, (CX0 + CW - 150, CY0 + 50), 'DESPUÉS', AMB, ph(u, 0.5, 0.9))
-    _pill(dd, (W // 2, CY0 + 50), 'SIN TOCAR LA FORMA', AMB, ph(t, Q('sin tocar la forma', 0.1), Q('sin tocar la forma', 0.4)))
     tag(dd, SECC['caso'], 150, a0)
-    legend(dd, [('REVISIÓN', 'caries, encías y empastes', WH, Q('Primero revisamos', 0.05)),
-                ('COLOR INICIAL: A2', 'medido con la guía de color', WH, Q('Primero revisamos', 0.6)),
-                ('BLANQUEAMIENTO', 'indicado y controlado', WH, Q('Después, un blanq', 0.1)),
-                ('COLOR FINAL: 0M2', 'varios tonos más claro', AMB, Q(kr, 0.45))], 900, t, step=104)
+    im = _escala(im, t, us, ph(t, Q('Partimos de', 0.0), Q('Partimos de', 0.4)))
+    dd = ImageDraw.Draw(im, 'RGBA')
+    pa = ph(t, Q('Con férulas', 0.05), Q('Con férulas', 0.3)); pb = ph(t, Q('Con férulas', 0.5), Q('Con férulas', 0.75))
+    _pill(dd, (300, 1290), 'FÉRULAS EN CASA', WH, pa)
+    _pill(dd, (780, 1290), '1 MES', AMB, pb, 30)
+    _pill(dd, (W // 2, 1380), 'SIN TOCAR LA FORMA DEL DIENTE', WH, ph(t, Q('Sin tocar la forma', 0.1), Q('Sin tocar la forma', 0.4)))
     return im
 
 # ------------------------------------------------------------------ cierre
