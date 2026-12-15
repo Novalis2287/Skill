@@ -349,6 +349,19 @@ def _av_img(te, masc=False):
     mk = Image.open(os.path.join(AV_DIR, f'{AV_MK}/{i:04d}.png')).convert('L') if masc else None
     return fr_, mk
 
+_CAB = {}
+def _cabeza(te):
+    """Fila de pantalla de lo alto de la cabeza en el tramo 1 (mediana de ±3 fotogramas, sin saltos)."""
+    import numpy as np
+    i = min(max(int(te * AV_FPS) + 1, 1), _AVN)
+    def top(j):
+        if j not in _CAB:
+            m = np.array(Image.open(os.path.join(AV_DIR, f'{AV_MK}/{j:04d}.png')).convert('L'))[:, 300:780] > 128
+            r = np.where(m.any(1))[0]; _CAB[j] = r[0] if len(r) else 300
+        return _CAB[j]
+    js = [j for j in range(i - 3, i + 4) if 1 <= j <= _AVN and os.path.exists(os.path.join(AV_DIR, f'{AV_MK}/{j:04d}.png'))]
+    return AV1_Y0 + float(np.median([top(j) for j in js])) * AV1_S
+
 AV1_S, AV1_Y0, CORTE1 = 1.15, 610, 1050    # plano medio en la mitad inferior; por encima del corte solo la cabeza
 def frame_av1(t):
     from PIL import ImageFilter
@@ -366,7 +379,7 @@ def frame_av1(t):
     _pill(d, (190, 316), 'ANTES', WH, 1 - ph(u, 0.6, 0.9))
     _pill(d, (880, 316), 'DESPUÉS', AMB, ph(u, 0.5, 0.9))
     # avatar
-    fr_, mk = _av_img(_av_t(t, SINC1), True)
+    te1 = _av_t(t, SINC1); fr_, mk = _av_img(te1, True)
     sw, sh_ = int(1080 * AV1_S), int(1920 * AV1_S)
     fr_ = fr_.resize((sw, sh_), Image.LANCZOS); mk = mk.resize((sw, sh_), Image.LANCZOS)
     xo = (W - sw) // 2; c = CORTE1 - AV1_Y0
@@ -389,7 +402,12 @@ def frame_av1(t):
     d.text((x0 - 24, y), 'A2', font=fA, fill=C_A2 + (255,), anchor='rm')
     d.text((x1 + 24, y), '0M2', font=fA, fill=WH + (255,), anchor='lm')
     n = int(min(6, u * 6 + 0.01))
-    if n > 0: d.text((W // 2, 805), f'−{n} TONOS', font=F('Anton-Regular.woff', 64), fill=AMB + (255,), anchor='mm')
+    if n > 0:   # el contador va sobre la frente del doctor y sigue su cabeza
+        yc = _cabeza(te1) + 135; fT = F('Anton-Regular.woff', 96); txt_ = f'−{n} TONO' + ('S' if n > 1 else '')
+        from PIL import ImageFilter
+        sm = Image.new('L', im.size, 0); ImageDraw.Draw(sm).text((W // 2, yc + 4), txt_, font=fT, fill=255, anchor='mm')
+        im.paste((10, 25, 50), (0, 0), sm.filter(ImageFilter.GaussianBlur(7)).point(lambda x: x * 150 // 255))
+        d = ImageDraw.Draw(im, 'RGBA'); d.text((W // 2, yc), txt_, font=fT, fill=AMB + (255,), anchor='mm')
     return im
 
 def frame_av2(t):
