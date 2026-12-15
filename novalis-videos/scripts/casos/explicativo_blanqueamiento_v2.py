@@ -254,7 +254,7 @@ def _escala(im, t, u, a):
             pline(d, [(xm + r0 * math.cos(ang), y + r0 * math.sin(ang)), (xm + r1 * math.cos(ang), y + r1 * math.sin(ang))], WH, a * (1 - sp), 3)
     im = _sobre(im, ov); dd = ImageDraw.Draw(im, 'RGBA'); fA = F('Anton-Regular.woff', 74)
     dd.text((x0, y - 150), 'A2', font=fA, fill=C_A2 + (A(a),), anchor='la')
-    dd.text((x1, y - 150), 'OM2', font=fA, fill=C_0M2 + (A(a * (0.5 + 0.5 * u)),), anchor='ra')
+    dd.text((x1, y - 150), '0M2', font=fA, fill=C_0M2 + (A(a * (0.5 + 0.5 * u)),), anchor='ra')
     n = int(min(6, u * 6 + 0.01))
     if u > 0:
         sc = 1 + 0.18 * math.sin(math.pi * ((u * 6) % 1)) if u < 1 else 1.0
@@ -283,7 +283,7 @@ GUION = [
     ('pasos', 'Por eso primero revisamos,', 29.06, 30.60),
     ('pasos', 'después pautamos las férulas', 30.92, 32.40),
     ('pasos', 'y te vemos cada 15 días.', 32.74, 34.20),
-    ('pasos', 'Así pasamos del A2 al OM2.', 34.64, 37.00),
+    ('pasos', 'Así pasamos del A2 al 0M2.', 34.64, 37.00),
     ('cierre', 'Guarda este vídeo por si estás pensando en tener los dientes más blancos.', 37.76, 41.20),
     ('cierre', 'Y si quieres una valoración personal, llámanos o escríbenos.', 41.38, 44.54),
 ]
@@ -382,7 +382,7 @@ def frame_av1(t):
     dd.ellipse([S((xm - r, y - r)), S((xm + r, y + r))], fill=tuple(int(lerp(p_, q_, u)) for p_, q_ in zip(C_A2, C_0M2)) + (255,), outline=AMB + (255,), width=4 * K)
     im = _sobre(im, ov); d = ImageDraw.Draw(im, 'RGBA'); fA = F('Anton-Regular.woff', 58)
     d.text((x0 - 24, y), 'A2', font=fA, fill=C_A2 + (255,), anchor='rm')
-    d.text((x1 + 24, y), 'OM2', font=fA, fill=WH + (255,), anchor='lm')
+    d.text((x1 + 24, y), '0M2', font=fA, fill=WH + (255,), anchor='lm')
     n = int(min(6, u * 6 + 0.01))
     if n > 0: d.text((W // 2, 840), f'−{n} TONOS', font=F('Anton-Regular.woff', 64), fill=AMB + (255,), anchor='mm')
     return im
