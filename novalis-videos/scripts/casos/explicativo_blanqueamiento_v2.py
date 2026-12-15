@@ -402,8 +402,8 @@ def frame_av1(t):
     d.text((x0 - 24, y), 'A2', font=fA, fill=C_A2 + (255,), anchor='rm')
     d.text((x1 + 24, y), '0M2', font=fA, fill=WH + (255,), anchor='lm')
     n = int(min(6, u * 6 + 0.01))
-    if n > 0:   # el contador va sobre la frente del doctor y sigue su cabeza
-        yc = _cabeza(te1) + 135; fT = F('Anton-Regular.woff', 96); txt_ = f'−{n} TONO' + ('S' if n > 1 else '')
+    if n > 0:   # el contador va justo encima de la cabeza del doctor (sin taparla) y la sigue
+        yc = max(798, _cabeza(te1) - 62); fT = F('Anton-Regular.woff', 80); txt_ = f'−{n} TONO' + ('S' if n > 1 else '')
         from PIL import ImageFilter
         sm = Image.new('L', im.size, 0); ImageDraw.Draw(sm).text((W // 2, yc + 4), txt_, font=fT, fill=255, anchor='mm')
         im.paste((10, 25, 50), (0, 0), sm.filter(ImageFilter.GaussianBlur(7)).point(lambda x: x * 150 // 255))
