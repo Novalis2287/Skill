@@ -386,6 +386,10 @@ def frame_av1(t):
     al = Image.new('L', fr_.size, 0); al.paste(255, (0, c, sw, sh_))
     al.paste(mk.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2)).crop((0, 0, sw, c)), (0, 0))
     fa = fr_.convert('RGBA'); fa.putalpha(al)
+    n = int(min(6, u * 6 + 0.01))
+    if n > 0:   # contador grande DETRÁS del doctor: su cabeza tapa la parte baja de las letras
+        yc = max(830, _cabeza(te1) - 5); fT = F('Anton-Regular.woff', 150); txt_ = f'−{n} TONO' + ('S' if n > 1 else '')
+        ImageDraw.Draw(im).text((W // 2, yc), txt_, font=fT, fill=AMB, anchor='mm')
     im = im.convert('RGBA'); im.alpha_composite(fa.crop((-xo, 0, -xo + W, min(sh_, H - AV1_Y0))), (0, AV1_Y0)); im = im.convert('RGB')
     # escala A2 → 0M2 compacta entre la foto y el doctor
     ov = Image.new('RGBA', (W * K, H * K)); dd = ImageDraw.Draw(ov)
@@ -401,13 +405,6 @@ def frame_av1(t):
     im = _sobre(im, ov); d = ImageDraw.Draw(im, 'RGBA'); fA = F('Anton-Regular.woff', 58)
     d.text((x0 - 24, y), 'A2', font=fA, fill=C_A2 + (255,), anchor='rm')
     d.text((x1 + 24, y), '0M2', font=fA, fill=WH + (255,), anchor='lm')
-    n = int(min(6, u * 6 + 0.01))
-    if n > 0:   # el contador va justo encima de la cabeza del doctor (sin taparla) y la sigue
-        yc = max(798, _cabeza(te1) - 62); fT = F('Anton-Regular.woff', 80); txt_ = f'−{n} TONO' + ('S' if n > 1 else '')
-        from PIL import ImageFilter
-        sm = Image.new('L', im.size, 0); ImageDraw.Draw(sm).text((W // 2, yc + 4), txt_, font=fT, fill=255, anchor='mm')
-        im.paste((10, 25, 50), (0, 0), sm.filter(ImageFilter.GaussianBlur(7)).point(lambda x: x * 150 // 255))
-        d = ImageDraw.Draw(im, 'RGBA'); d.text((W // 2, yc), txt_, font=fT, fill=AMB + (255,), anchor='mm')
     return im
 
 def frame_av2(t):
