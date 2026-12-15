@@ -266,14 +266,15 @@ _escala.t_fin = 0.0
 # (sección, subtítulo, inicio, fin) — inicios de palabra transcritos con faster-whisper; la voz empieza en t = 0.
 GUION = [
     ('av1', 'Seis tonos más blanco en solo un mes.', 0.00, 2.30),
-    ('av1', '¿Y el esmalte se ha desgastado?', 2.68, 4.50),
+    ('av1', '¿Y el esmalte?', 2.68, 3.25),
+    ('av1', '¿Se ha desgastado?', 3.36, 4.50),
     ('como', 'Mira lo que pasa dentro del diente.', 4.94, 6.60),
     ('como', 'El gel entra por los poros naturales del esmalte,', 6.96, 9.50),
     ('como', 'llega a las manchas que lo oscurecen', 9.84, 11.50),
     ('como', 'y las rompe en partículas tan pequeñas que dejan de verse.', 11.60, 15.20),
     ('av2', 'Por eso no desgasta.', 15.54, 16.90),
-    ('av2', 'El esmalte sigue ahí.', 17.12, 18.30),
-    ('av2', 'Cambia el color, no la estructura.', 18.56, 20.38),
+    ('av2', 'El esmalte sigue ahí:', 17.12, 18.30),
+    ('av2', 'cambia el color, no la estructura.', 18.56, 20.38),
     ('peligro', 'Lo peligroso es otra cosa:', 20.84, 22.20),
     ('peligro', 'blanquear sin una revisión.', 22.62, 24.30),
     ('peligro', 'Si hay una caries o un empaste en mal estado,', 24.68, 27.00),
@@ -282,7 +283,7 @@ GUION = [
     ('pasos', 'después pautamos las férulas', 30.92, 32.40),
     ('pasos', 'y te vemos cada 15 días.', 32.74, 34.20),
     ('pasos', 'Así pasamos del A2 al 0M2.', 34.64, 37.00),
-    ('cierre', 'Guarda este vídeo si estás pensando en tener los dientes más blancos.', 37.76, 41.20),
+    ('cierre', 'Guarda este vídeo por si estás pensando en tener los dientes más blancos.', 37.76, 41.20),
     ('cierre', 'Y si quieres una valoración personal, llámanos o escríbenos.', 41.38, 44.54),
 ]
 TIEMPOS = [(a, b) for _, _, a, b in GUION]
