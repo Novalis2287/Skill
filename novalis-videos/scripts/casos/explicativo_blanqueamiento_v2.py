@@ -1,12 +1,12 @@
 """Reel «Blanqueamiento» v2 (~45 s, estilo Visualait, Dr. Martín Aguirre).
 
-Audio: Blanqueamiento_2.mp3 (ElevenLabs) de principio a fin. Avatar HeyGen en silencio, en dos tramos con los
+Audio: Blanco.mp3 (ElevenLabs) de principio a fin. Avatar HeyGen en silencio, en dos tramos con los
 labios llevados palabra a palabra a la voz: pantalla partida (antes/después arriba, plano medio abajo) y avatar
 grande. El resto, animaciones sobre la voz. Rótulos Novalis (caja blanca, borde #0A7FD9, letra negra redondeada).
 SDR BT.709 en todo el proceso (sin conversiones de color).
 
 Material fuera del repositorio: videos/blanqueamiento/src/caso (antes.png, despues.png) y
-videos/blanqueamiento/src/v2 (voz2.mp3, heygen.mov → fr/ a 30 fps y mask/ con rembg).
+videos/blanqueamiento/src/v2 (voz3.mp3 = Blanco.mp3, heygen.mov → fr/ a 30 fps y mask/ con rembg).
 
 Uso (desde novalis-videos/):
   python3 scripts/casos/explicativo_blanqueamiento_v2.py --todo        # render + mp4 + srt
@@ -264,32 +264,32 @@ def _escala(im, t, u, a):
 _escala.t_fin = 0.0
 
 # ------------------------------------------------------------------ guion (tiempos de Blanqueamiento_2.mp3)
-# (sección, subtítulo, inicio, fin) — inicios de palabra transcritos con faster-whisper; la voz empieza en t = 0.
+# (sección, subtítulo, inicio, fin) — inicios de palabra de Blanco.mp3 (src/v2/voz3.mp3) transcritos con faster-whisper; la voz empieza en t = 0.
 GUION = [
-    ('av1', 'Seis tonos más blanco en solo un mes.', 0.00, 2.30),
-    ('av1', '¿Y el esmalte?', 2.68, 3.25),
-    ('av1', '¿Se ha desgastado?', 3.36, 4.50),
-    ('como', 'Mira lo que pasa dentro del diente.', 4.94, 6.60),
-    ('como', 'El gel entra por los poros naturales del esmalte,', 6.96, 9.50),
-    ('como', 'llega a las manchas que lo oscurecen', 9.84, 11.50),
-    ('como', 'y las rompe en partículas tan pequeñas que dejan de verse.', 11.60, 15.20),
-    ('av2', 'Por eso no desgasta.', 15.54, 16.90),
-    ('av2', 'El esmalte sigue ahí:', 17.12, 18.30),
-    ('av2', 'cambia el color, no la estructura.', 18.56, 20.38),
-    ('peligro', 'Lo peligroso es otra cosa:', 20.84, 22.20),
-    ('peligro', 'blanquear sin una revisión.', 22.62, 24.30),
-    ('peligro', 'Si hay una caries o un empaste en mal estado,', 24.68, 27.00),
-    ('peligro', 'el gel puede empeorarlo.', 27.30, 28.70),
-    ('pasos', 'Por eso primero revisamos,', 29.06, 30.60),
-    ('pasos', 'después pautamos las férulas', 30.92, 32.40),
-    ('pasos', 'y te vemos cada 15 días.', 32.74, 34.20),
-    ('pasos', 'Así pasamos del A2 al 0M2.', 34.64, 37.00),
-    ('cierre', 'Guarda este vídeo por si estás pensando en tener los dientes más blancos.', 37.76, 41.20),
-    ('cierre', 'Y si quieres una valoración personal, llámanos o escríbenos.', 41.38, 44.54),
+    ('av1', 'Seis tonos más blanco en solo un mes.', 0.00, 2.40),
+    ('av1', '¿Y el esmalte?', 2.80, 3.40),
+    ('av1', '¿Se ha desgastado?', 3.46, 4.60),
+    ('como', 'Mira lo que pasa dentro del diente.', 5.04, 6.48),
+    ('como', 'El gel entra por los poros naturales del esmalte,', 7.06, 9.60),
+    ('como', 'llega a las manchas que lo oscurecen', 9.92, 11.70),
+    ('como', 'y las rompe en partículas tan pequeñas que dejan de verse.', 11.78, 15.30),
+    ('av2', 'Por eso no desgasta.', 15.64, 17.00),
+    ('av2', 'El esmalte sigue ahí:', 17.36, 18.50),
+    ('av2', 'cambia el color, no la estructura.', 18.78, 20.60),
+    ('peligro', 'Lo peligroso es otra cosa:', 21.08, 22.40),
+    ('peligro', 'blanquear sin una revisión.', 22.78, 24.50),
+    ('peligro', 'Si hay una caries o un empaste en mal estado,', 24.96, 27.30),
+    ('peligro', 'el gel puede empeorarlo.', 27.58, 28.90),
+    ('pasos', 'Por eso primero revisamos,', 29.30, 30.90),
+    ('pasos', 'después pautamos las férulas', 31.34, 32.80),
+    ('pasos', 'y te vemos cada 15 días.', 32.86, 34.50),
+    ('pasos', 'Así pasamos del A2 al 0M2.', 35.10, 37.20),
+    ('cierre', 'Guarda este vídeo por si estás pensando en tener los dientes más blancos.', 37.90, 41.30),
+    ('cierre', 'Y si quieres una valoración personal, llámanos o escríbenos.', 41.66, 44.84),
 ]
 TIEMPOS = [(a, b) for _, _, a, b in GUION]
-ROT = {'av1': '−6 tonos. ¿Y el esmalte?', 'como': 'Rompe la mancha, no el diente', 'av2': 'Cambia el color, no la estructura',
-       'peligro': 'El riesgo: no revisar antes', 'pasos': 'Revisión · Férulas · Controles'}
+ROT = {'av1': ('6 TONOS', 'MÁS BLANCO'), 'como': ('ROMPE LA MANCHA', 'NO EL DIENTE'), 'av2': ('CAMBIA EL COLOR', 'NO LA ESTRUCTURA'),
+       'peligro': ('EL RIESGO', 'NO REVISAR ANTES'), 'pasos': ('REVISIÓN · FÉRULAS', 'Y CONTROLES')}
 def P(i, f=0.0):
     a, b = TIEMPOS[i]; return a + (b - a) * f
 _QI = {}
@@ -305,20 +305,25 @@ T_SEC = {s: (0.0 if s == 'av1' else SEC_INI(s) - 0.25) for s in SECS}
 FADES = [T_SEC[s] for s in SECS[1:]]
 END = TIEMPOS[-1][1] + 1.0
 
-def rotulo(im, txt, a=1.0, y=150):
-    """Rótulo Novalis: caja blanca redondeada, borde azul #0A7FD9, letra negra redondeada y sombra muy ligera."""
+def rotulo(im, txt, a=1.0):
+    """Rótulo (propuesta D): Poppins ExtraBold cursiva en mayúsculas; 1.ª línea oscura sobre un bloque ámbar,
+    2.ª línea blanca con una sombra suave."""
     if a <= 0 or not txt: return im
-    f = F('MPLUSRounded1c-ExtraBold.woff', 50 * K)
-    tw = ImageDraw.Draw(Image.new('L', (1, 1))).textbbox((0, 0), txt, font=f)
-    bw, bh = tw[2] - tw[0] + 64 * K, 50 * K + 44 * K
-    x0 = (W * K - bw) // 2; y0 = y * K
-    ov = Image.new('RGBA', (W * K, H * K))
-    sh = Image.new('RGBA', ov.size); ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 6 * K, x0 + bw, y0 + bh + 6 * K], 22 * K, fill=(10, 30, 60, int(60 * a)))
     from PIL import ImageFilter
-    ov.alpha_composite(sh.filter(ImageFilter.GaussianBlur(8 * K)))
-    d = ImageDraw.Draw(ov)
-    d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], 22 * K, fill=(255, 255, 255, A(a)), outline=(10, 127, 217, A(a)), width=5 * K)
-    d.text((W * K // 2, y0 + bh // 2), txt, font=f, fill=(15, 15, 20, A(a)), anchor='mm')
+    p1, p2 = txt; fn = 'Poppins-ExtraBoldItalic.woff'; md = ImageDraw.Draw(Image.new('L', (1, 1)))
+    def fit(t, s0):
+        s_ = s0
+        while md.textlength(t, font=F(fn, s_ * K)) > 960 * K: s_ -= 2
+        return F(fn, s_ * K)
+    f1, f2 = fit(p1, 70), fit(p2, 70)
+    w1 = md.textlength(p1, font=f1)
+    ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
+    d.rounded_rectangle([(W * K - w1) / 2 - 26 * K, 75 * K, (W * K + w1) / 2 + 26 * K, 165 * K], 14 * K, fill=AMB + (A(a),))
+    sh = Image.new('L', ov.size, 0); ImageDraw.Draw(sh).text((W * K // 2, 222 * K), p2, font=f2, fill=255, anchor='mm')
+    sh = sh.filter(ImageFilter.GaussianBlur(8 * K)).point(lambda x: min(255, x * 190 * a // 255))
+    shl = Image.new('RGBA', ov.size, (10, 25, 50, 0)); shl.putalpha(sh); ov.alpha_composite(shl); d = ImageDraw.Draw(ov)
+    d.text((W * K // 2, 120 * K), p1, font=f1, fill=(20, 30, 50, A(a)), anchor='mm')
+    d.text((W * K // 2, 218 * K), p2, font=f2, fill=WH + (A(a),), anchor='mm')
     return _sobre(im, ov)
 
 # ------------------------------------------------------------------ avatar HeyGen (src/v2/fr, 30 fps, 1080x1920; en silencio)
@@ -326,10 +331,10 @@ AV_DIR = os.path.join(SRC0, 'v2')
 _AVN = None
 AV_FPS, AV_FR, AV_MK = (60, 'fr60', 'mask60') if FPS == 60 else (30, 'fr', 'mask')
 # (voz, avatar): cada palabra de la voz de ElevenLabs llevada a la misma palabra del avatar
-SINC1 = [(0.0, 0.0), (0.28, 0.54), (0.70, 0.94), (0.88, 1.06), (1.26, 1.48), (1.48, 1.78), (1.74, 2.06), (2.00, 2.32),
-         (2.68, 2.80), (2.88, 3.08), (2.98, 3.20), (3.36, 3.58), (3.82, 4.20), (3.92, 4.32), (4.60, 4.80)]
-SINC2 = [(15.54, 4.95), (15.92, 5.58), (16.20, 5.72), (16.80, 6.15), (17.12, 6.45), (17.26, 6.70), (17.62, 7.08), (17.92, 7.30),
-         (18.56, 7.56), (18.94, 8.36), (19.54, 8.90), (19.74, 9.30), (19.86, 9.42), (20.38, 10.0)]
+SINC1 = [(0.0, 0.0), (0.38, 0.54), (0.72, 0.94), (1.00, 1.06), (1.48, 1.48), (1.64, 1.78), (1.86, 2.06), (2.10, 2.32),
+         (2.80, 2.80), (2.96, 3.08), (3.06, 3.20), (3.46, 3.58), (3.90, 4.20), (4.00, 4.32), (4.70, 4.80)]
+SINC2 = [(15.64, 4.95), (16.06, 5.58), (16.44, 5.72), (17.00, 6.15), (17.36, 6.45), (17.52, 6.70), (17.88, 7.08), (18.16, 7.30),
+         (18.78, 7.56), (19.18, 8.36), (19.84, 8.90), (19.98, 9.30), (20.10, 9.42), (20.60, 10.0)]
 def _av_t(t, sc):
     import numpy as np
     xs, ys = zip(*sc)
@@ -344,7 +349,7 @@ def _av_img(te, masc=False):
     mk = Image.open(os.path.join(AV_DIR, f'{AV_MK}/{i:04d}.png')).convert('L') if masc else None
     return fr_, mk
 
-AV1_S, AV1_Y0, CORTE1 = 1.15, 560, 1000    # plano medio en la mitad inferior; por encima del corte solo la cabeza
+AV1_S, AV1_Y0, CORTE1 = 1.15, 610, 1050    # plano medio en la mitad inferior; por encima del corte solo la cabeza
 def frame_av1(t):
     from PIL import ImageFilter
     im = BG.copy()
@@ -353,13 +358,13 @@ def frame_av1(t):
     ca, _ = _carta(_foto('antes'), 940, 400, 0.5, 0.45, zoom); cd, _ = _carta(_foto('despues'), 940, 400, 0.5, 0.45, zoom)
     u = ph(t, 0.25, 1.7); xs = int(940 * (1 - u)); comp = ca.copy()
     if xs < 940: comp.paste(cd.crop((xs, 0, 940, 400)), (xs, 0))
-    _pegar(im, comp, 70, 290)
+    _pegar(im, comp, 70, 270)
     d = ImageDraw.Draw(im, 'RGBA')
     if 0 < u < 1:
-        x = 70 + xs; d.line([x, 290, x, 690], fill=AMB + (255,), width=4)
-        d.ellipse([x - 20, 470, x + 20, 510], fill=AMB + (255,))
-    _pill(d, (190, 336), 'ANTES', WH, 1 - ph(u, 0.6, 0.9))
-    _pill(d, (880, 336), 'DESPUÉS', AMB, ph(u, 0.5, 0.9))
+        x = 70 + xs; d.line([x, 270, x, 670], fill=AMB + (255,), width=4)
+        d.ellipse([x - 20, 450, x + 20, 490], fill=AMB + (255,))
+    _pill(d, (190, 316), 'ANTES', WH, 1 - ph(u, 0.6, 0.9))
+    _pill(d, (880, 316), 'DESPUÉS', AMB, ph(u, 0.5, 0.9))
     # avatar
     fr_, mk = _av_img(_av_t(t, SINC1), True)
     sw, sh_ = int(1080 * AV1_S), int(1920 * AV1_S)
@@ -371,7 +376,7 @@ def frame_av1(t):
     im = im.convert('RGBA'); im.alpha_composite(fa.crop((-xo, 0, -xo + W, min(sh_, H - AV1_Y0))), (0, AV1_Y0)); im = im.convert('RGB')
     # escala A2 → 0M2 compacta entre la foto y el doctor
     ov = Image.new('RGBA', (W * K, H * K)); dd = ImageDraw.Draw(ov)
-    y, x0, x1, hh = 760, 250, 830, 18
+    y, x0, x1, hh = 730, 250, 830, 18
     for i in range(x0, x1, 2):
         v = (i - x0) / (x1 - x0); col = tuple(int(lerp(p_, q_, v)) for p_, q_ in zip(C_A2, C_0M2))
         dd.line([S((i, y - hh)), S((i, y + hh))], fill=col + (255,), width=2 * K + 1)
@@ -384,7 +389,7 @@ def frame_av1(t):
     d.text((x0 - 24, y), 'A2', font=fA, fill=C_A2 + (255,), anchor='rm')
     d.text((x1 + 24, y), '0M2', font=fA, fill=WH + (255,), anchor='lm')
     n = int(min(6, u * 6 + 0.01))
-    if n > 0: d.text((W // 2, 840), f'−{n} TONOS', font=F('Anton-Regular.woff', 64), fill=AMB + (255,), anchor='mm')
+    if n > 0: d.text((W // 2, 805), f'−{n} TONOS', font=F('Anton-Regular.woff', 64), fill=AMB + (255,), anchor='mm')
     return im
 
 def frame_av2(t):
@@ -597,7 +602,7 @@ def srt(path):
 
 def voz():
     """Blanqueamiento_2.mp3 desde t = 0, normalizada y rellenada hasta el final."""
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(AV_DIR, 'voz2.mp3'), '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11,apad',
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(AV_DIR, 'voz3.mp3'), '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11,apad',
                     '-t', f'{END:.2f}', '-ar', '48000', os.path.join(SAL, 'voz.wav')], check=True)
 
 N = int(END * FPS)
