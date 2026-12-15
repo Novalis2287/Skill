@@ -36,8 +36,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.normpath(os.path.join(AQUI, '../..'))
 SAL = os.environ.get('SALIDA', os.path.join(RAIZ, 'videos/blanqueamiento-v2'))
 FD = os.path.join(RAIZ, 'assets/fuentes/')
-NOMBRE = 'blanqueamiento-v2'
-W, H, FPS = 1080, 1920, 30
+NOMBRE = 'blanqueamiento-v2' + ('-60fps' if os.environ.get('FPS') == '60' else '')
+W, H = 1080, 1920
+FPS = int(os.environ.get('FPS', '30'))   # FPS=60: versión a 60 fps (avatar extraído a 60 en fr60/ y mask60/)
 WH = (255, 255, 255); AMB = (255, 193, 69); SUBC = (225, 235, 250); PILL = (40, 65, 105); BADGE = (52, 82, 128)
 
 _fc = {}
@@ -323,6 +324,7 @@ def rotulo(im, txt, a=1.0, y=150):
 # ------------------------------------------------------------------ avatar HeyGen (src/v2/fr, 30 fps, 1080x1920; en silencio)
 AV_DIR = os.path.join(SRC0, 'v2')
 _AVN = None
+AV_FPS, AV_FR, AV_MK = (60, 'fr60', 'mask60') if FPS == 60 else (30, 'fr', 'mask')
 # (voz, avatar): cada palabra de la voz de ElevenLabs llevada a la misma palabra del avatar
 SINC1 = [(0.0, 0.0), (0.28, 0.54), (0.70, 0.94), (0.88, 1.06), (1.26, 1.48), (1.48, 1.78), (1.74, 2.06), (2.00, 2.32),
          (2.68, 2.80), (2.88, 3.08), (2.98, 3.20), (3.36, 3.58), (3.82, 4.20), (3.92, 4.32), (4.60, 4.80)]
@@ -336,10 +338,10 @@ def _av_t(t, sc):
 
 def _av_img(te, masc=False):
     global _AVN
-    if _AVN is None: _AVN = len(os.listdir(os.path.join(AV_DIR, 'fr')))
-    i = min(max(int(te * 30) + 1, 1), _AVN)
-    fr_ = Image.open(os.path.join(AV_DIR, f'fr/{i:04d}.jpg')).convert('RGB')
-    mk = Image.open(os.path.join(AV_DIR, f'mask/{i:04d}.png')).convert('L') if masc else None
+    if _AVN is None: _AVN = len(os.listdir(os.path.join(AV_DIR, AV_FR)))
+    i = min(max(int(te * AV_FPS) + 1, 1), _AVN)
+    fr_ = Image.open(os.path.join(AV_DIR, f'{AV_FR}/{i:04d}.jpg')).convert('RGB')
+    mk = Image.open(os.path.join(AV_DIR, f'{AV_MK}/{i:04d}.png')).convert('L') if masc else None
     return fr_, mk
 
 AV1_S, AV1_Y0, CORTE1 = 1.15, 560, 1000    # plano medio en la mitad inferior; por encima del corte solo la cabeza
@@ -610,13 +612,13 @@ if __name__ == '__main__':
         for p in ps: p.wait()
         out = os.path.join(SAL, NOMBRE + '.mp4')
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png'),
-               '-i', os.path.join(SAL, 'voz.wav'), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest',
-               '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '15',
+               '-i', os.path.join(SAL, 'voz.wav'), '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-shortest',
+               '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '15' if FPS == 30 else '10', '-profile:v', 'high', '-level', '4.2' if FPS == 60 else '4.1',
                '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', out]
         subprocess.run(cmd, check=True); srt(os.path.join(SAL, NOMBRE + '.srt'))
         print('listo', out, f'{END:.1f} s')
     elif a[0] == '--rango':
-        for i in range(int(a[1]), int(a[2])): frame(i / FPS).save(os.path.join(SAL, 'fr', f'f{i:05d}.png'))
+        for i in range(int(a[1]), int(a[2])): frame(i / FPS).save(os.path.join(SAL, 'fr', f'f{i:05d}.png'), compress_level=1)
     elif a[0] == '--ver':
         pv = os.path.join(SAL, 'prev'); os.makedirs(pv, exist_ok=True)
         for x in a[1:]: frame(float(x)).save(os.path.join(pv, f't{float(x):06.2f}.png'))
