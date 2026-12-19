@@ -171,58 +171,97 @@ T_CAMBIO = 15.9                 # del estudio 1 al 2 (tiempo m4a)
 CARD_X, CARD_W, CARD_H, CARD_Y0, CARD_GAP = 60, 960, 236, 470, 34
 ENTRA = 0.35                    # fundido + subida suave de cada tarjeta
 
-def _tarjeta(ov, y, num, l1, l2, a):
-    d = ImageDraw.Draw(ov); dy = (1 - ease(a)) * 30
-    x0, y0 = CARD_X, y + dy
-    sm = Image.new('L', ov.size, 0); ImageDraw.Draw(sm).rounded_rectangle([S((x0, y0 + 8)), S((x0 + CARD_W, y0 + CARD_H + 8))], 28 * K, fill=int(80 * a))
-    sh = Image.new('RGBA', ov.size, (10, 25, 50, 0)); sh.putalpha(sm.filter(ImageFilter.GaussianBlur(10 * K))); ov.alpha_composite(sh)
-    d = ImageDraw.Draw(ov)
-    d.rounded_rectangle([S((x0, y0)), S((x0 + CARD_W, y0 + CARD_H))], 28 * K, fill=BLA + (A(a),), outline=AZUL + (A(a),), width=4 * K)
-    fN = F(ANTON, 136 * K)
-    while d.textlength(num, font=fN) > 410 * K: fN = F(ANTON, int(fN.size * 0.95))
-    d.text(S((x0 + 40, y0 + CARD_H / 2)), num, font=fN, fill=AZUL + (A(a),), anchor='lm')
-    fT = F(MPR, 44 * K); xt = x0 + 490
-    d.line([S((xt - 34, y0 + 36)), S((xt - 34, y0 + CARD_H - 36))], fill=AZUL + (A(a * 0.35),), width=3 * K)
-    while d.textlength(l1, font=fT) > (CARD_W - 490 - 34) * K: fT = F(MPR, fT.size - 2 * K)
-    d.text(S((xt, y0 + CARD_H / 2 - 28)), l1, font=fT, fill=NEGRO + (A(a),), anchor='lm')
-    d.text(S((xt, y0 + CARD_H / 2 + 32)), l2, font=F(MPM, 40 * K), fill=NEGRO + (A(a),), anchor='lm')
+# fondo «vivo» del tramo: el degradado de la marca con manchas de luz suaves que derivan despacio
+# (el cristal necesita algo detrás para que se note: las manchas se ven difuminadas a través de las tarjetas)
+MANCHAS = [(0.18, 0.30, 0.34, (140, 200, 255), 0.050, 0.0), (0.85, 0.22, 0.30, (230, 240, 255), 0.040, 1.7),
+           (0.70, 0.62, 0.40, (10, 127, 217), 0.035, 3.1), (0.20, 0.78, 0.32, (170, 215, 255), 0.045, 4.4),
+           (0.55, 0.45, 0.22, (255, 255, 255), 0.060, 2.2), (0.95, 0.90, 0.30, (120, 180, 245), 0.030, 5.0)]
+def _fondo_vivo(t):
+    w, h = W // 6, H // 6; cap = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    for cx, cy, r, col, vel, fase in MANCHAS:
+        x = (cx + 0.06 * math.sin(t * vel * 2 * math.pi + fase)) * w; y = (cy + 0.04 * math.cos(t * vel * 2 * math.pi * 0.8 + fase)) * h
+        rr = r * w; m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).ellipse([x - rr, y - rr, x + rr, y + rr], fill=150)
+        c = Image.new('RGBA', (w, h), col + (0,)); c.putalpha(m.filter(ImageFilter.GaussianBlur(rr * 0.55))); cap.alpha_composite(c)
+    im = BG.copy().convert('RGBA'); im.alpha_composite(cap.resize((W, H), Image.BICUBIC)); return im.convert('RGB')
 
+def _vidrio(im, caja, R, a, tinte=(255, 255, 255), fuerza=0.14, sombra=70):
+    """Panel de cristal esmerilado en caja (x0, y0, x1, y1): devuelve la imagen con el cristal y una capa (×K)
+    con el borde luminoso y el brillo, para dibujar encima el contenido y fundirla con _sobre."""
+    from PIL import ImageEnhance
+    x0, y0, x1, y1 = [int(v) for v in caja]; bw, bh = x1 - x0, y1 - y0
+    base = im.convert('RGBA')
+    sm = Image.new('L', im.size, 0); ImageDraw.Draw(sm).rounded_rectangle([x0, y0 + 16, x1, y1 + 16], R, fill=int(sombra * a))
+    base.paste((5, 15, 35), (0, 0), sm.filter(ImageFilter.GaussianBlur(24)))
+    pad = 50; bx = base.crop((x0 - pad, y0 - pad, x1 + pad, y1 + pad)).convert('RGB').filter(ImageFilter.GaussianBlur(26))
+    bx = ImageEnhance.Brightness(bx).enhance(1.12).crop((pad, pad, pad + bw, pad + bh))
+    bx = Image.blend(bx, Image.new('RGB', bx.size, tinte), fuerza)
+    gr = Image.new('L', (bw, bh), 0); gd = ImageDraw.Draw(gr)
+    for yy in range(int(bh * 0.55)): gd.line([(0, yy), (bw, yy)], fill=int(55 * (1 - yy / (bh * 0.55)) ** 1.8))
+    bx = Image.composite(Image.new('RGB', bx.size, (255, 255, 255)), bx, gr)
+    m = Image.new('L', (bw, bh), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, bw - 1, bh - 1], R, fill=255)
+    pegado = base.copy(); pegado.paste(bx, (x0, y0), m); base = Image.blend(base, pegado, a)
+    ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
+    d.rounded_rectangle([S((x0, y0)), S((x1, y1))], R * K, outline=(255, 255, 255, A(a * 0.5)), width=2 * K)
+    d.rounded_rectangle([S((x0 + 3, y0 + 3)), S((x1 - 3, y1 - 3))], (R - 3) * K, outline=(255, 255, 255, A(a * 0.16)), width=2 * K)
+    d.arc([S((x0 + 1.5, y0 + 1.5)), S((x0 + 2 * R, y0 + 2 * R))], 180, 270, fill=(255, 255, 255, A(a * 0.95)), width=3 * K)
+    d.line([S((x0 + R, y0 + 1.5)), S((x0 + bw * 0.5, y0 + 1.5))], fill=(255, 255, 255, A(a * 0.8)), width=3 * K)
+    d.arc([S((x1 - 2 * R, y1 - 2 * R)), S((x1 - 1.5, y1 - 1.5))], 0, 90, fill=(255, 255, 255, A(a * 0.35)), width=2 * K)
+    return base.convert('RGB'), ov
+
+def _texto_sombra(ov, xy, txt, font, col, a, anchor, blur=6, fuerza=0.5):
+    st = Image.new('L', ov.size, 0); ImageDraw.Draw(st).text((xy[0], xy[1] + 3 * K), txt, font=font, fill=255, anchor=anchor)
+    sh = Image.new('RGBA', ov.size, (5, 15, 35, 0)); sh.putalpha(st.filter(ImageFilter.GaussianBlur(blur * K)).point(lambda v: int(v * fuerza * a)))
+    ov.alpha_composite(sh); ImageDraw.Draw(ov).text(xy, txt, font=font, fill=col + (A(a),), anchor=anchor)
+
+SUBC = (225, 236, 252)
 def frame_estudios(t):
     m = t - T_EST + M_INI
-    im = BG.copy(); ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
-    # cabecera: etiqueta (pastilla azul) + título grande
+    im = _fondo_vivo(t); capas = []
+    # cabecera: etiqueta en una pastilla de cristal azul + título blanco
     for i, (tc, et, ti) in enumerate(CABS):
         tn = CABS[i + 1][0] if i + 1 < len(CABS) else 99
         a = ph(m, tc, tc + ENTRA) * (1 - ph(m, tn - 0.25, tn))
         if a <= 0: continue
         dy = (1 - ease(ph(m, tc, tc + ENTRA))) * 20
-        primera = i == 0           # «2 estudios científicos» va grande y centrado en pantalla
-        yE, yT, fsT = (760, 860, 92) if primera else (230, 318, 70)
-        fE = F(b.SM, 30 * K); wE = d.textlength(et, font=fE) + 56 * K
-        d.rounded_rectangle([W * K / 2 - wE / 2, S((0, yE + dy))[1] - 30 * K, W * K / 2 + wE / 2, S((0, yE + dy))[1] + 30 * K], 30 * K,
-                            fill=AZUL + (A(a),))
-        d.text(S((W / 2, yE + dy)), et, font=fE, fill=BLA + (A(a),), anchor='mm')
+        yE, yT, fsT = (760, 860, 92) if i == 0 else (230, 318, 70)
+        fE = F(b.SM, 30); wE = ImageDraw.Draw(im).textlength(et, font=fE) + 64
+        im, ov = _vidrio(im, (W / 2 - wE / 2, yE + dy - 32, W / 2 + wE / 2, yE + dy + 32), 32, a, AZUL, 0.38, 40)
+        ImageDraw.Draw(ov).text(S((W / 2, yE + dy)), et, font=F(b.SM, 30 * K), fill=BLA + (A(a),), anchor='mm')
         fT = F(MPR, fsT * K)
-        while d.textlength(ti, font=fT) > 980 * K: fT = F(MPR, int(fT.size * 0.95))
-        d.text(S((W / 2, yT + dy)), ti, font=fT, fill=BLA + (A(a),), anchor='ma')
-    # tarjetas del estudio en curso, apiladas
+        while ImageDraw.Draw(ov).textlength(ti, font=fT) > 980 * K: fT = F(MPR, int(fT.size * 0.95))
+        _texto_sombra(ov, S((W / 2, yT + dy)), ti, fT, BLA, a, 'ma', 8, 0.55)
+        im = _sobre(im, ov)
+    # tarjetas de cristal del estudio en curso
     est = 1 if m < T_CAMBIO else 2
     fuera = 1 - ph(m, T_CAMBIO - 0.3, T_CAMBIO) if est == 1 else 1.0
     fila = 0
     for (tc, num, l1, l2, e) in TARJ:
         if e != est: continue
         a = ph(m, tc, tc + ENTRA) * fuera
-        if a > 0: _tarjeta(ov, CARD_Y0 + fila * (CARD_H + CARD_GAP), num, l1, l2, a)
+        if a > 0:
+            y0 = CARD_Y0 + fila * (CARD_H + CARD_GAP) + (1 - ease(a)) * 30; x0 = CARD_X
+            im, ov = _vidrio(im, (x0, y0, x0 + CARD_W, y0 + CARD_H), 40, a)
+            d = ImageDraw.Draw(ov)
+            fN = F(ANTON, 136 * K)
+            while d.textlength(num, font=fN) > 410 * K: fN = F(ANTON, int(fN.size * 0.95))
+            _texto_sombra(ov, S((x0 + 44, y0 + CARD_H / 2)), num, fN, BLA, a, 'lm', 10, 0.45)
+            xt = x0 + 490; d = ImageDraw.Draw(ov)
+            d.line([S((xt - 34, y0 + 40)), S((xt - 34, y0 + CARD_H - 40))], fill=BLA + (A(a * 0.35),), width=2 * K)
+            fT = F(MPR, 44 * K)
+            while d.textlength(l1, font=fT) > (CARD_W - 490 - 34) * K: fT = F(MPR, fT.size - 2 * K)
+            _texto_sombra(ov, S((xt, y0 + CARD_H / 2 - 28)), l1, fT, BLA, a, 'lm', 5, 0.4)
+            _texto_sombra(ov, S((xt, y0 + CARD_H / 2 + 32)), l2, F(MPM, 40 * K), SUBC, a, 'lm', 5, 0.4)
+            im = _sobre(im, ov)
         fila += 1
-    im = _sobre(im, ov)
-    # referencia del estudio, en una franja oscura semitransparente por encima de la zona del texto de Instagram
+    # referencia del estudio, en una franja de cristal oscuro por encima de la zona del texto de Instagram
     e_ref = 1 if m < T_CAMBIO else 2
     ar = ph(m, 4.3, 4.3 + ENTRA) * (1 - ph(m, T_CAMBIO - 0.3, T_CAMBIO)) if e_ref == 1 else ph(m, T_CAMBIO, T_CAMBIO + ENTRA)
     if ar > 0:
-        dd = ImageDraw.Draw(im, 'RGBA'); y0 = 1470
-        dd.rectangle([0, y0, W, y0 + 86], fill=(10, 20, 40, int(150 * ar)))
+        im, ov = _vidrio(im, (50, 1462, W - 50, 1560), 26, ar, (15, 30, 60), 0.45, 40)
+        d = ImageDraw.Draw(ov)
         for k, l in enumerate(REFS[e_ref]):
-            dd.text((W // 2, y0 + 16 + k * 30), l, font=F(MPM, 23), fill=BLA + (A(ar),), anchor='ma')
+            d.text(S((W / 2, 1480 + k * 31)), l, font=F(MPM, 23 * K), fill=BLA + (A(ar),), anchor='ma')
+        im = _sobre(im, ov)
     return im
 
 # ------------------------------------------------------------------ avatar (fotogramas del mp4 sin tocar el color)
