@@ -1,0 +1,319 @@
+"""Reel «Perder dientes puede hacerte ganar peso» (Clínica Novalis, Dr. Martín Aguirre). ≈ 60 s, 1080×1920, 30 fps.
+
+Tramos (tiempos del montaje):
+  1) gancho    avatar HeyGen 0,00–4,25 s con su audio y lipsync; rótulo «Perder dientes → ganar peso».
+  2) estudios  voz en off (m4a desde 2,4 s hasta el final) sobre el degradado azul, con tarjetas de datos.
+  3) avatar    desde 4,42 s del avatar hasta el final, con rótulos de apoyo.
+  4) cartela   2,5 s: logo, «¿Te gustaría tener la sonrisa de tus sueños?» y el teléfono.
+Color: el vídeo del avatar no se toca (SDR BT.709, sin filtros); los gráficos se codifican con matriz BT.709.
+
+Material fuera del repositorio, en videos/dientes-peso/src/: avatar.mp4 (HeyGen) y voz.m4a (voz en off).
+Uso (desde novalis-videos/):
+  python3 scripts/casos/reel_dientes_peso.py --preparar      # fotogramas del avatar + audio montado + transcripción
+  python3 scripts/casos/reel_dientes_peso.py --ver 2 8 20    # fotogramas sueltos en <SALIDA>/prev
+  python3 scripts/casos/reel_dientes_peso.py --todo          # render + mp4 + srt
+"""
+import json, math, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import explicativo_blanqueamiento_v2 as b          # utilidades comunes (fuentes, subtítulos, supermuestreo…)
+from PIL import Image, ImageDraw, ImageFilter
+
+F, A, S, K, ph, ease, lerp, _sobre, caption = b.F, b.A, b.S, b.K, b.ph, b.ease, b.lerp, b._sobre, b.caption
+W, H, FPS = 1080, 1920, 30
+RAIZ = b.RAIZ
+SAL = os.environ.get('SALIDA', os.path.join(RAIZ, 'videos/dientes-peso'))
+SRC = os.path.join(SAL, 'src')
+NOMBRE = 'perder-dientes-ganar-peso'
+AZUL, NEGRO, BLA = (10, 127, 217), (20, 22, 28), (255, 255, 255)
+MPR = 'MPLUSRounded1c-ExtraBold.woff'; MPM = 'MPLUSRounded1c-Medium.woff'; ANTON = 'Anton-Regular.woff'
+
+# degradado de la marca para el tramo de los estudios
+BG = Image.new('RGB', (W, H)); _d = ImageDraw.Draw(BG)
+for y in range(H):
+    u = y / H; _d.line([(0, y), (W, y)], fill=tuple(int(p * (1 - u) + q * u) for p, q in zip((0x6A, 0x88, 0xB0), (0x46, 0x64, 0x8E))))
+
+# ------------------------------------------------------------------ línea de tiempo
+G_FIN = 4.25                 # fin del gancho (tiempo del avatar = tiempo del montaje)
+M_INI, M_FIN = 2.25, 25.30   # tramo de la voz en off (tiempos del m4a): «Lo» empieza en 2,30 s; termina en «23 %»
+AV2_INI = 4.42               # el avatar se retoma aquí…
+AV_FIN = 34.6                # …hasta el final del vídeo de HeyGen
+T_EST = G_FIN                                  # empiezan los estudios
+T_AV2 = T_EST + (M_FIN - M_INI)                # vuelve el avatar
+T_CART = T_AV2 + (AV_FIN - AV2_INI)            # cartela
+CART_DUR = 2.5
+END = T_CART + CART_DUR
+def m2t(m): return T_EST + (m - M_INI)         # tiempo del m4a → montaje
+def a2t(a): return T_AV2 + (a - AV2_INI)       # tiempo del avatar (tramo 3) → montaje
+
+# ------------------------------------------------------------------ rótulo Novalis (caja blanca, borde azul, letra negra redondeada)
+def rotulo(im, txt, y, a=1.0, fs=54):
+    if a <= 0 or not txt: return im
+    f = F(MPR, fs * K); md = ImageDraw.Draw(Image.new('L', (1, 1)))
+    partes = txt.split('→'); FL = 74 * K          # la flecha se dibuja (la fuente redondeada no la tiene)
+    ws = [md.textlength(p_.strip(), font=f) for p_ in partes]; tw = sum(ws) + FL * (len(partes) - 1)
+    bw, bh = tw + 70 * K, fs * K + 48 * K; x0 = (W * K - bw) // 2; y0 = int(y * K + (1 - ease(a)) * 14 * K)
+    ov = Image.new('RGBA', (W * K, H * K))
+    sm = Image.new('L', ov.size, 0); ImageDraw.Draw(sm).rounded_rectangle([x0, y0 + 8 * K, x0 + bw, y0 + bh + 8 * K], 24 * K, fill=int(90 * a))
+    sh = Image.new('RGBA', ov.size, (10, 25, 50, 0)); sh.putalpha(sm.filter(ImageFilter.GaussianBlur(10 * K))); ov.alpha_composite(sh)
+    d = ImageDraw.Draw(ov)
+    d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], 24 * K, fill=BLA + (A(a),), outline=AZUL + (A(a),), width=5 * K)
+    x = (W * K - tw) / 2; yc = y0 + bh // 2
+    for i, (p_, w_) in enumerate(zip(partes, ws)):
+        d.text((x, yc), p_.strip(), font=f, fill=NEGRO + (A(a),), anchor='lm'); x += w_
+        if i + 1 < len(partes):          # flecha azul
+            x1, x2 = x + 16 * K, x + FL - 16 * K
+            d.line([(x1, yc), (x2 - 10 * K, yc)], fill=AZUL + (A(a),), width=6 * K)
+            d.polygon([(x2, yc), (x2 - 18 * K, yc - 13 * K), (x2 - 18 * K, yc + 13 * K)], fill=AZUL + (A(a),)); x += FL
+    return _sobre(im, ov)
+
+# ------------------------------------------------------------------ tramo 2: los estudios
+# (tiempo m4a, etiqueta, título): cabecera; cambia con un fundido cruzado
+CABS = [(2.3, 'LO DICE LA CIENCIA', '2 estudios científicos'),
+        (4.3, 'ESTUDIO 1 · 2026', 'Journal of Periodontology'),
+        (15.9, 'ESTUDIO 2 · 2023 · JAPÓN', 'Nutrients')]
+# (tiempo m4a, número, texto línea 1, texto línea 2, estudio) — sincronizadas con la palabra en la voz.
+# La voz en off termina en «subía un 23 %»: no dice el 17 % («de riesgo de perderlo»), así que esa tarjeta no va.
+TARJ = [(6.8, '903', 'mayores', '4 años de seguimiento', 1),        # «a 903 personas mayores» 6,82
+        (8.9, '11,5 %', 'ganó al menos un 5 %', 'de su peso', 1),   # «El 11,5 %» 8,96
+        (12.7, '+ riesgo', 'con menos dientes', 'y menos muelas', 1),  # «sobre todo quienes tenían…» 12,72
+        (17.9, '+60.000', 'mayores de 65 años', '3 años', 2),       # «con más de 60.000 mayores» 17,96
+        (20.4, '0-9', 'dientes frente', 'a 20 o más', 2),           # «con 9 dientes o menos» 20,48
+        (23.4, '+23 %', 'de riesgo', 'de ganar peso', 2)]           # «subía un 23 %» 23,54
+REFS = {1: ['Functional tooth unit, periodontal status, and association with weight',
+            'change in older adults. J Periodontol. 2026.'],
+        2: ['Shiota C, et al. Oral Hypofunction and Risk of Weight Change among',
+            'Independent Older Adults. Nutrients. 2023;15(20):4370.']}
+T_CAMBIO = 15.9                 # del estudio 1 al 2 (tiempo m4a)
+CARD_X, CARD_W, CARD_H, CARD_Y0, CARD_GAP = 60, 960, 236, 470, 34
+ENTRA = 0.35                    # fundido + subida suave de cada tarjeta
+
+def _tarjeta(ov, y, num, l1, l2, a):
+    d = ImageDraw.Draw(ov); dy = (1 - ease(a)) * 30
+    x0, y0 = CARD_X, y + dy
+    sm = Image.new('L', ov.size, 0); ImageDraw.Draw(sm).rounded_rectangle([S((x0, y0 + 8)), S((x0 + CARD_W, y0 + CARD_H + 8))], 28 * K, fill=int(80 * a))
+    sh = Image.new('RGBA', ov.size, (10, 25, 50, 0)); sh.putalpha(sm.filter(ImageFilter.GaussianBlur(10 * K))); ov.alpha_composite(sh)
+    d = ImageDraw.Draw(ov)
+    d.rounded_rectangle([S((x0, y0)), S((x0 + CARD_W, y0 + CARD_H))], 28 * K, fill=BLA + (A(a),), outline=AZUL + (A(a),), width=4 * K)
+    fN = F(ANTON, 136 * K)
+    while d.textlength(num, font=fN) > 410 * K: fN = F(ANTON, int(fN.size * 0.95))
+    d.text(S((x0 + 40, y0 + CARD_H / 2)), num, font=fN, fill=AZUL + (A(a),), anchor='lm')
+    fT = F(MPR, 44 * K); xt = x0 + 490
+    d.line([S((xt - 34, y0 + 36)), S((xt - 34, y0 + CARD_H - 36))], fill=AZUL + (A(a * 0.35),), width=3 * K)
+    while d.textlength(l1, font=fT) > (CARD_W - 490 - 34) * K: fT = F(MPR, fT.size - 2 * K)
+    d.text(S((xt, y0 + CARD_H / 2 - 28)), l1, font=fT, fill=NEGRO + (A(a),), anchor='lm')
+    d.text(S((xt, y0 + CARD_H / 2 + 32)), l2, font=F(MPM, 40 * K), fill=NEGRO + (A(a),), anchor='lm')
+
+def frame_estudios(t):
+    m = t - T_EST + M_INI
+    im = BG.copy(); ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
+    # cabecera: etiqueta (pastilla azul) + título grande
+    for i, (tc, et, ti) in enumerate(CABS):
+        tn = CABS[i + 1][0] if i + 1 < len(CABS) else 99
+        a = ph(m, tc, tc + ENTRA) * (1 - ph(m, tn - 0.25, tn))
+        if a <= 0: continue
+        dy = (1 - ease(ph(m, tc, tc + ENTRA))) * 20
+        primera = i == 0           # «2 estudios científicos» va grande y centrado en pantalla
+        yE, yT, fsT = (760, 860, 92) if primera else (230, 318, 70)
+        fE = F(b.SM, 30 * K); wE = d.textlength(et, font=fE) + 56 * K
+        d.rounded_rectangle([W * K / 2 - wE / 2, S((0, yE + dy))[1] - 30 * K, W * K / 2 + wE / 2, S((0, yE + dy))[1] + 30 * K], 30 * K,
+                            fill=AZUL + (A(a),))
+        d.text(S((W / 2, yE + dy)), et, font=fE, fill=BLA + (A(a),), anchor='mm')
+        fT = F(MPR, fsT * K)
+        while d.textlength(ti, font=fT) > 980 * K: fT = F(MPR, int(fT.size * 0.95))
+        d.text(S((W / 2, yT + dy)), ti, font=fT, fill=BLA + (A(a),), anchor='ma')
+    # tarjetas del estudio en curso, apiladas
+    est = 1 if m < T_CAMBIO else 2
+    fuera = 1 - ph(m, T_CAMBIO - 0.3, T_CAMBIO) if est == 1 else 1.0
+    fila = 0
+    for (tc, num, l1, l2, e) in TARJ:
+        if e != est: continue
+        a = ph(m, tc, tc + ENTRA) * fuera
+        if a > 0: _tarjeta(ov, CARD_Y0 + fila * (CARD_H + CARD_GAP), num, l1, l2, a)
+        fila += 1
+    im = _sobre(im, ov)
+    # referencia del estudio, en una franja oscura semitransparente por encima de la zona del texto de Instagram
+    e_ref = 1 if m < T_CAMBIO else 2
+    ar = ph(m, 4.3, 4.3 + ENTRA) * (1 - ph(m, T_CAMBIO - 0.3, T_CAMBIO)) if e_ref == 1 else ph(m, T_CAMBIO, T_CAMBIO + ENTRA)
+    if ar > 0:
+        dd = ImageDraw.Draw(im, 'RGBA'); y0 = 1470
+        dd.rectangle([0, y0, W, y0 + 86], fill=(10, 20, 40, int(150 * ar)))
+        for k, l in enumerate(REFS[e_ref]):
+            dd.text((W // 2, y0 + 16 + k * 30), l, font=F(MPM, 23), fill=BLA + (A(ar),), anchor='ma')
+    return im
+
+# ------------------------------------------------------------------ avatar (fotogramas del mp4 sin tocar el color)
+AV_FR = os.path.join(SRC, 'fr')
+_AVN = None
+def _av(te):
+    global _AVN
+    if _AVN is None: _AVN = len(os.listdir(AV_FR))
+    i = min(max(int(round(te * FPS)) + 1, 1), _AVN)
+    return Image.open(os.path.join(AV_FR, f'{i:04d}.png')).convert('RGB')
+
+# rótulos de apoyo del tramo 3 (tiempos del avatar, colocados en pausas de su voz); se ajustan al transcribir
+ROT_GANCHO = 'Perder dientes → ganar peso'
+ROT_Y = 1280                    # sobre el pecho/mesa, por debajo de la cara (se comprueba con el vídeo)
+ROTS3 = [(5.9, 'Faltan muelas'), (7.4, 'Masticar cuesta'), (11.0, 'Eliges lo blando'), (19.2, 'No comes más: comes peor'), (24.0, '')]
+ROT_FINAL = 'Mándaselo a quien quieres'
+T_FAMILIAR = 28.6               # «Si a un familiar…» empieza en 28,84 s del avatar (pausa en 28,5)
+
+def frame_avatar(t):
+    if t < G_FIN:
+        im = _av(t); return rotulo(im, ROT_GANCHO, ROT_Y, 1.0)
+    te = t - T_AV2 + AV2_INI; im = _av(te)
+    rots = list(ROTS3)
+    tf = T_FAMILIAR
+    if tf: rots = [r for r in rots if r[0] < tf] + [(tf, ROT_FINAL)]
+    for i, (ta, txt) in enumerate(rots):
+        tn = rots[i + 1][0] if i + 1 < len(rots) else 1e9
+        a = ph(te, ta, ta + 0.3) * (1 - ph(te, tn - 0.2, tn))
+        if a > 0: im = rotulo(im, txt, ROT_Y, a)
+    return im
+
+# ------------------------------------------------------------------ cartela
+LOGO = b.LOGO
+def frame_cartela(t):
+    lt = t - T_CART; im = BG.copy(); d = ImageDraw.Draw(im, 'RGBA')
+    la = ph(lt, 0.0, 0.5)
+    lg = LOGO.copy(); lg.putalpha(lg.getchannel('A').point(lambda v: int(v * la)))
+    im.paste(lg, ((W - LOGO.width) // 2, 520 + int(14 * (1 - la))), lg)
+    a2 = ph(lt, 0.2, 0.6)
+    d.text((W // 2, 820), '¿Te gustaría tener', font=b.fCap, fill=BLA + (A(a2),), anchor='ma')
+    d.text((W // 2, 880), 'la sonrisa de tus sueños?', font=b.fCap, fill=BLA + (A(a2),), anchor='ma')
+    a3 = ph(lt, 0.5, 0.9)
+    d.text((W // 2, 1060), '681 366 800', font=F(ANTON, 130), fill=b.AMB + (A(a3),), anchor='mm')
+    al = ph(lt, 0.3, 0.8)
+    for yy, l in ((1500, 'Contenido informativo. No sustituye la'), (1536, 'valoración de tu odontólogo. Cada caso es'), (1572, 'diferente y los resultados pueden variar.')):
+        d.text((W // 2, yy), l, font=F(b.SM, 24), fill=BLA + (A(al),), anchor='ma')
+    return im
+
+# ------------------------------------------------------------------ subtítulos (de la transcripción, en tiempo del montaje)
+SJ = os.path.join(SAL, 'subtitulos.json')
+SUBS, SUBS_INFO = [], {}
+if os.path.exists(SJ):
+    _j = json.load(open(SJ)); SUBS = _j['subs']; SUBS_INFO = _j.get('info', {})
+
+def frame(t):
+    if t < T_EST or T_AV2 <= t < T_CART: im = frame_avatar(t)
+    elif t < T_AV2: im = frame_estudios(t)
+    else: im = frame_cartela(t)
+    for tb in (T_EST, T_AV2, T_CART):        # fundidos muy cortos a azul en los cortes (no al arrancar)
+        if tb - 0.12 <= t < tb: im = Image.blend(im, BG, ph(t, tb - 0.12, tb))
+        if tb <= t < tb + 0.12: im = Image.blend(BG, im, ph(t, tb, tb + 0.12))
+    if t < T_CART:
+        for i, (a, b_, txt) in enumerate(SUBS):
+            nb = SUBS[i + 1][0] if i + 1 < len(SUBS) else b_ + 0.4
+            hold = min(nb, b_ + 0.3)
+            if (i == 0 or a - 0.05 <= t) and t < hold:
+                fi = 1.0 if i == 0 and t < 0.5 else ph(t, a - 0.05, a + 0.12)
+                caption(im, txt, min(fi, 1 - ph(t, hold - 0.12, hold))); break
+    return im
+
+# ------------------------------------------------------------------ preparación: fotogramas, audio y transcripción
+def preparar():
+    av, vo = os.path.join(SRC, 'avatar.mp4'), os.path.join(SRC, 'voz.m4a')
+    os.makedirs(AV_FR, exist_ok=True)
+    # fotogramas del avatar a 30 fps; la conversión a RGB respeta su matriz BT.709 (sin filtros de color)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', av, '-vf',
+                    f'fps={FPS},scale={W}:{H}:flags=lanczos:in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24',
+                    os.path.join(AV_FR, '%04d.png')], check=True)
+    # audio montado: avatar 0–4,25 · voz en off 2,4–25,4 · avatar 4,42–34,6 · silencio de la cartela
+    flt = (f'[0:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asplit=2[av1][av2];'
+           f'[av1]atrim=0:{G_FIN},asetpts=PTS-STARTPTS,afade=t=out:st={G_FIN - 0.03}:d=0.03[a1];'
+           f'[1:a]aresample=48000,atrim={M_INI}:{M_FIN},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st={M_FIN - M_INI - 0.05}:d=0.05,'
+           f'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a2];'
+           f'[av2]atrim={AV2_INI}:{AV_FIN},asetpts=PTS-STARTPTS,afade=t=in:d=0.03[a3];'
+           f'[a1][a2][a3]concat=n=3:v=0:a=1,apad[o]')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', av, '-i', vo, '-filter_complex', flt, '-map', '[o]',
+                    '-t', f'{END:.3f}', '-ar', '48000', '-ac', '2', os.path.join(SAL, 'audio.wav')], check=True)
+    subtitulos()
+
+def transcribir():
+    """Transcribe el audio montado palabra a palabra y lo agrupa en subtítulos (cortes en pausas y puntuación)."""
+    import numpy as np, wave, re, unicodedata
+    from faster_whisper import WhisperModel
+    w16 = os.path.join(SAL, 'audio16k.wav')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SAL, 'audio.wav'), '-ac', '1', '-ar', '16000', w16], check=True)
+    w_ = wave.open(w16); au = np.frombuffer(w_.readframes(w_.getnframes()), np.int16).astype(np.float32) / 32768
+    os.environ.setdefault('HF_HUB_DISABLE_XET', '1')
+    segs, _ = WhisperModel('small', device='cpu', compute_type='int8').transcribe(au, language='es', word_timestamps=True)
+    ws = [(x.word.strip(), x.start, x.end) for sg in segs for x in sg.words]
+    subs, cur = [], []
+    for k, (wd, a, e) in enumerate(ws):
+        cur.append((wd, a, e)); txt = ' '.join(c[0] for c in cur)
+        sig = ws[k + 1][1] if k + 1 < len(ws) else 1e9
+        corte = wd[-1] in '.?!' or (wd[-1] in ',:;' and len(txt) > 18) or sig - e > 0.35 or len(txt) > 48 \
+            or any(a <= tb < sig for tb in (T_EST, T_AV2))
+        if corte: subs.append([round(cur[0][1], 3), round(cur[-1][2], 3), txt]); cur = []
+    info = {}
+    norm = lambda x: re.sub(r'[^a-z]', '', unicodedata.normalize('NFD', x.lower()).encode('ascii', 'ignore').decode())
+    for k in range(len(ws) - 2):
+        if norm(ws[k][0]) == 'si' and norm(ws[k + 2][0]) == 'familiar' and ws[k][1] >= T_AV2:
+            info['familiar'] = round(ws[k][1] - T_AV2 + AV2_INI, 3)
+    json.dump({'subs': subs, 'info': info, 'palabras': [[w, round(a, 3), round(e, 3)] for w, a, e in ws]},
+              open(SJ, 'w'), ensure_ascii=False, indent=1)
+    for a, e, t_ in subs: print(f'{a:6.2f} {e:6.2f}  {t_}')
+
+# Subtítulos: texto revisado sobre la transcripción palabra a palabra de cada pista por separado
+# (pista, inicio, fin, texto) con tiempos de su propio archivo; se pasan al montaje con g/m2t/a2t.
+FRASES = [
+    ('g', 0.00, 2.40, 'Perder dientes puede hacer que ganes peso.'),
+    ('g', 2.76, 4.10, 'Y no es porque comas más.'),
+    ('m', 2.30, 3.70, 'Lo confirman dos estudios.'),
+    ('m', 4.28, 6.70, 'Uno, publicado este año, siguió durante cuatro años'),
+    ('m', 6.82, 8.45, 'a 903 personas mayores.'),
+    ('m', 8.96, 12.40, 'El 11,5 % ganó al menos un 5 % de su peso,'),
+    ('m', 12.72, 15.45, 'sobre todo quienes tenían menos dientes y menos muelas.'),
+    ('m', 16.14, 19.60, 'Y otro, en Japón, con más de 60.000 mayores,'),
+    ('m', 20.14, 21.95, 'vio que con 9 dientes o menos'),
+    ('m', 22.14, 25.15, 'el riesgo de ganar peso subía un 23 %.'),
+    ('a', 4.48, 5.70, 'La explicación es sencilla.'),
+    ('a', 6.10, 8.40, 'Cuando te faltan dientes, masticar cuesta.'),
+    ('a', 8.90, 11.00, 'Y sin darte cuenta empiezas a elegir lo fácil:'),
+    ('a', 11.40, 13.40, 'pan blando, pasta, cosas procesadas,'),
+    ('a', 14.36, 16.20, 'y dejas lo que más cuesta masticar:'),
+    ('a', 16.64, 18.70, 'la fruta, la verdura, la carne.'),
+    ('a', 19.36, 20.90, 'No comes más, comes peor.'),
+    ('a', 21.46, 24.10, 'Y eso, con los años, se nota en la báscula.'),
+    ('a', 24.58, 26.30, 'Tus dientes no son solo estética,'),
+    ('a', 26.62, 28.50, 'son lo que te deja comer de todo.'),
+    ('a', 28.84, 31.40, 'Si a un familiar o a alguien a quien quieres'),
+    ('a', 31.70, 34.10, 'le faltan dientes, mándale este vídeo.'),
+]
+def subtitulos():
+    tr = {'g': lambda x: x, 'm': m2t, 'a': a2t}
+    subs = [[round(tr[p](a), 3), round(tr[p](e), 3), t_] for p, a, e, t_ in FRASES]
+    json.dump({'subs': subs}, open(SJ, 'w'), ensure_ascii=False, indent=1)
+    for a, e, t_ in subs: print(f'{a:6.2f} {e:6.2f}  {t_}')
+
+def srt(path):
+    def ts(x):
+        ms = int(round(x * 1000)); h, ms = divmod(ms, 3600000); m, ms = divmod(ms, 60000); s, ms = divmod(ms, 1000)
+        return f'{h:02}:{m:02}:{s:02},{ms:03}'
+    with open(path, 'w', encoding='utf-8') as f:
+        for i, (a, e, c) in enumerate(SUBS, 1): f.write(f'{i}\n{ts(a)} --> {ts(e + 0.3)}\n{c}\n\n')
+
+N = int(round(END * FPS))
+if __name__ == '__main__':
+    os.makedirs(SAL, exist_ok=True); args = sys.argv[1:]
+    if args and args[0] == '--preparar': preparar()
+    elif args and args[0] == '--transcribir': transcribir()
+    elif args and args[0] == '--subtitulos': subtitulos()
+    elif args and args[0] == '--ver':
+        pv = os.path.join(SAL, 'prev'); os.makedirs(pv, exist_ok=True)
+        for x in args[1:]: frame(float(x)).save(os.path.join(pv, f't{float(x):06.2f}.png'))
+    elif args and args[0] == '--rango':
+        for i in range(int(args[1]), int(args[2])): frame(i / FPS).save(os.path.join(SAL, 'fr', f'f{i:05d}.png'), compress_level=1)
+    elif not args or args[0] == '--todo':
+        fr = os.path.join(SAL, 'fr'); os.makedirs(fr, exist_ok=True)
+        for f_ in os.listdir(fr): os.remove(os.path.join(fr, f_))
+        n = 4; step = (N + n - 1) // n
+        ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * step), str(min(N, (i + 1) * step))]) for i in range(n)]
+        for p in ps: p.wait()
+        out = os.path.join(SAL, NOMBRE + '.mp4')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png'),
+                        '-i', os.path.join(SAL, 'audio.wav'), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest',
+                        '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow',
+                        '-crf', '15', '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+                        '-color_range', 'tv', '-movflags', '+faststart', out], check=True)
+        srt(os.path.join(SAL, NOMBRE + '.srt')); print('listo', out, f'{END:.1f} s')
