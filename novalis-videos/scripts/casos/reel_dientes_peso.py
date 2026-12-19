@@ -340,7 +340,7 @@ def preparar():
     os.makedirs(AV_FR, exist_ok=True)
     # fotogramas del avatar a 30 fps; la conversión a RGB respeta su matriz BT.709 (sin filtros de color)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', av, '-vf',
-                    f'fps={FPS},scale={W}:{H}:flags=lanczos:in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24',
+                    f'fps={FPS},scale={W}:{H}:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp:in_color_matrix=bt709:in_range=tv:out_color_matrix=bt709:out_range=pc,format=rgb24',
                     os.path.join(AV_FR, '%04d.png')], check=True)
     # audio montado: avatar 0–4,25 · voz en off 2,4–25,4 · avatar 4,42–34,6 · silencio de la cartela
     flt = (f'[0:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asplit=2[av1][av2];'
@@ -455,7 +455,7 @@ if __name__ == '__main__':
         out = os.path.join(SAL, NOMBRE + '.mp4')
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png'),
                         '-i', os.path.join(SAL, 'audio.wav'), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest',
-                        '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow',
+                        '-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow',
                         '-crf', '15', '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
                         '-color_range', 'tv', '-movflags', '+faststart', out], check=True)
         srt(os.path.join(SAL, NOMBRE + '.srt')); print('listo', out, f'{END:.1f} s')
