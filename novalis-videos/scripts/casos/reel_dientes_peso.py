@@ -66,6 +66,90 @@ def rotulo(im, txt, y, a=1.0, fs=54):
             d.polygon([(x2, yc), (x2 - 18 * K, yc - 13 * K), (x2 - 18 * K, yc + 13 * K)], fill=AZUL + (A(a),)); x += FL
     return _sobre(im, ov)
 
+# ------------------------------------------------------------------ rótulo «liquid glass»
+# Cristal esmerilado: lo que hay detrás se ve difuminado y algo más claro a través de la píldora, con un borde
+# fino luminoso, un brillo especular arriba, una sombra suave y el texto blanco redondeado con sombra.
+GLASS = {'A': dict(tinte=(255, 255, 255), fuerza=0.16, texto=BLA, sombra_txt=True),     # cristal claro, letra blanca
+         'B': dict(tinte=(255, 255, 255), fuerza=0.55, texto=NEGRO, sombra_txt=False),  # cristal lechoso, letra oscura
+         'C': dict(tinte=AZUL, fuerza=0.30, texto=BLA, sombra_txt=True)}                # cristal azul Novalis
+def rotulo_glass(im, txt, y, a=1.0, fs=50, var='A'):
+    if a <= 0 or not txt: return im
+    from PIL import ImageEnhance, ImageChops
+    g = GLASS[var]; f = F(MPR, fs); md = ImageDraw.Draw(Image.new('L', (1, 1)))
+    partes = txt.split('→'); FL = 66
+    ws = [md.textlength(p_.strip(), font=f) for p_ in partes]; tw = sum(ws) + FL * (len(partes) - 1)
+    bw, bh = int(tw + 84), int(fs + 52); x0 = (W - bw) // 2; y0 = int(y + (1 - ease(a)) * 16); R = bh // 2
+    caja = (x0, y0, x0 + bw, y0 + bh)
+    m = Image.new('L', (bw, bh), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, bw - 1, bh - 1], R, fill=255)
+    # sombra suave
+    sm = Image.new('L', im.size, 0); ImageDraw.Draw(sm).rounded_rectangle([x0, y0 + 14, x0 + bw, y0 + bh + 14], R, fill=int(70 * a))
+    base = im.convert('RGBA'); base.paste((5, 15, 35), (0, 0), sm.filter(ImageFilter.GaussianBlur(22)))
+    # fondo esmerilado: desenfoque grande, algo más luminoso y tintado
+    pad = 40; bx = base.crop((x0 - pad, y0 - pad, x0 + bw + pad, y0 + bh + pad)).convert('RGB').filter(ImageFilter.GaussianBlur(22))
+    bx = ImageEnhance.Brightness(bx).enhance(1.10).crop((pad, pad, pad + bw, pad + bh))
+    bx = Image.blend(bx, Image.new('RGB', bx.size, g['tinte']), g['fuerza'])
+    # brillo especular: degradado blanco de arriba (fuerte) a la mitad (nada)
+    gr = Image.new('L', (bw, bh), 0); gd = ImageDraw.Draw(gr)
+    for yy in range(bh // 2): gd.line([(0, yy), (bw, yy)], fill=int(70 * (1 - yy / (bh / 2)) ** 1.6))
+    bx = Image.composite(Image.new('RGB', bx.size, (255, 255, 255)), bx, gr)
+    pegado = base.copy(); pegado.paste(bx, (x0, y0), m)
+    base = Image.blend(base, pegado, a)
+    ov = Image.new('RGBA', (W * K, H * K)); d = ImageDraw.Draw(ov)
+    # borde: aro blanco fino, más luminoso arriba (luz) y tenue abajo; y un filo interior suave
+    d.rounded_rectangle([S((x0, y0)), S((x0 + bw, y0 + bh))], R * K, outline=(255, 255, 255, A(a * 0.55)), width=2 * K)
+    d.rounded_rectangle([S((x0 + 3, y0 + 3)), S((x0 + bw - 3, y0 + bh - 3))], (R - 3) * K, outline=(255, 255, 255, A(a * 0.18)), width=2 * K)
+    d.arc([S((x0 + 2, y0 + 1)), S((x0 + bh, y0 + bh))], 180, 270, fill=(255, 255, 255, A(a * 0.95)), width=3 * K)
+    d.line([S((x0 + R, y0 + 1.5)), S((x0 + bw * 0.55, y0 + 1.5))], fill=(255, 255, 255, A(a * 0.85)), width=3 * K)
+    # texto
+    fK = F(MPR, fs * K); x = (W - tw) / 2; yc = y0 + bh / 2
+    if g['sombra_txt']:
+        st = Image.new('L', ov.size, 0); sd = ImageDraw.Draw(st); xx = x
+        for p_, w_ in zip(partes, ws): sd.text(S((xx, yc + 3)), p_.strip(), font=fK, fill=255, anchor='lm'); xx += w_ + FL
+        sh = Image.new('RGBA', ov.size, (5, 15, 35, 0)); sh.putalpha(st.filter(ImageFilter.GaussianBlur(6 * K)).point(lambda v: int(v * 0.55 * a)))
+        ov.alpha_composite(sh); d = ImageDraw.Draw(ov)
+    col = g['texto']
+    for i, (p_, w_) in enumerate(zip(partes, ws)):
+        d.text(S((x, yc)), p_.strip(), font=fK, fill=col + (A(a),), anchor='lm'); x += w_
+        if i + 1 < len(partes):
+            x1, x2 = x + 14, x + FL - 14
+            d.line([S((x1, yc)), S((x2 - 9, yc))], fill=col + (A(a),), width=5 * K)
+            d.polygon([S((x2, yc)), S((x2 - 16, yc - 12)), S((x2 - 16, yc + 12))], fill=col + (A(a),)); x += FL
+    return _sobre(base.convert('RGB'), ov)
+
+# ------------------------------------------------------------------ subtítulos del doctor: palabra a palabra, revelados desde máscara
+SUB_Y = 1050          # centro del bloque, sobre el pecho (más arriba que los subtítulos normales)
+SUB_FS = 62
+def subs_doctor(im, palabras, t, a_fin=1.0):
+    """palabras = [(texto, inicio)]: cada palabra sube desde detrás de una máscara (su propia línea) cuando la dice."""
+    if a_fin <= 0 or not palabras: return im
+    f = F(MPR, SUB_FS * K); md = ImageDraw.Draw(Image.new('L', (1, 1))); esp = md.textlength(' ', font=f)
+    lineas, cur, lw = [], [], 0
+    for p_ in palabras:                     # líneas de ~22 caracteres, como mucho 2
+        w_ = md.textlength(p_[0], font=f)
+        if cur and lw + esp + w_ > 900 * K: lineas.append(cur); cur, lw = [], 0
+        cur.append((p_, w_)); lw += (esp if len(cur) > 1 else 0) + w_
+    lineas.append(cur)
+    LH = int(SUB_FS * 1.32) * K; y0 = SUB_Y * K - LH * len(lineas) // 2
+    txt = Image.new('L', (W * K, H * K), 0)
+    for li, ln in enumerate(lineas):
+        ancho = sum(w_ for _, w_ in ln) + esp * (len(ln) - 1); x = (W * K - ancho) / 2; ytop = y0 + li * LH
+        for (pal, t0), w_ in ln:
+            u = ease(min(1, max(0, (t - t0 + 0.06) / 0.22)))
+            if u > 0:                       # la palabra sube dentro de la franja de su línea (la máscara la recorta)
+                capa = Image.new('L', (int(w_ + 40 * K), LH), 0)
+                ImageDraw.Draw(capa).text((20 * K, LH / 2 + (1 - u) * LH * 0.85), pal, font=f, fill=int(255 * u ** 0.5), anchor='lm')
+                txt.paste(ImageChops_lighter(txt.crop((int(x - 20 * K), ytop, int(x - 20 * K) + capa.width, ytop + LH)), capa), (int(x - 20 * K), ytop))
+            x += w_ + esp
+    if a_fin < 1: txt = txt.point(lambda v: int(v * a_fin))
+    ov = Image.new('RGBA', txt.size, (5, 15, 35, 0)); ov.putalpha(txt.filter(ImageFilter.GaussianBlur(7 * K)).point(lambda v: int(v * 0.75)))
+    sh2 = Image.new('RGBA', txt.size, (5, 15, 35, 0)); sh2.putalpha(txt.filter(ImageFilter.GaussianBlur(2 * K)).point(lambda v: int(v * 0.5)))
+    ov.alpha_composite(sh2)
+    blanco = Image.new('RGBA', txt.size, BLA + (0,)); blanco.putalpha(txt); ov.alpha_composite(blanco)
+    return _sobre(im, ov)
+def ImageChops_lighter(a_, b_):
+    from PIL import ImageChops
+    return ImageChops.lighter(a_, b_)
+
 # ------------------------------------------------------------------ tramo 2: los estudios
 # (tiempo m4a, etiqueta, título): cabecera; cambia con un fundido cruzado
 CABS = [(2.3, 'LO DICE LA CIENCIA', '2 estudios científicos'),
