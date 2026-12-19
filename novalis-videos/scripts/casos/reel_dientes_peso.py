@@ -236,14 +236,14 @@ def _av(te):
 
 # rótulos de apoyo del tramo 3 (tiempos del avatar, colocados en pausas de su voz); se ajustan al transcribir
 ROT_GANCHO = 'Perder dientes → ganar peso'
-ROT_Y = 1280                    # sobre el pecho/mesa, por debajo de la cara (se comprueba con el vídeo)
+ROT_Y = 1205                    # rótulo de cristal justo debajo de los subtítulos del doctor (cara entre 280 y 840)
 ROTS3 = [(5.9, 'Faltan muelas'), (7.4, 'Masticar cuesta'), (11.0, 'Eliges lo blando'), (19.2, 'No comes más: comes peor'), (24.0, '')]
 ROT_FINAL = 'Mándaselo a quien quieres'
 T_FAMILIAR = 28.6               # «Si a un familiar…» empieza en 28,84 s del avatar (pausa en 28,5)
 
 def frame_avatar(t):
     if t < G_FIN:
-        im = _av(t); return rotulo(im, ROT_GANCHO, ROT_Y, 1.0)
+        im = _av(t); return rotulo_glass(im, ROT_GANCHO, ROT_Y, 1.0, var='A')
     te = t - T_AV2 + AV2_INI; im = _av(te)
     rots = list(ROTS3)
     tf = T_FAMILIAR
@@ -251,7 +251,7 @@ def frame_avatar(t):
     for i, (ta, txt) in enumerate(rots):
         tn = rots[i + 1][0] if i + 1 < len(rots) else 1e9
         a = ph(te, ta, ta + 0.3) * (1 - ph(te, tn - 0.2, tn))
-        if a > 0: im = rotulo(im, txt, ROT_Y, a)
+        if a > 0: im = rotulo_glass(im, txt, ROT_Y, a, var='A')
     return im
 
 # ------------------------------------------------------------------ cartela
@@ -289,6 +289,8 @@ def frame(t):
             nb = SUBS[i + 1][0] if i + 1 < len(SUBS) else b_ + 0.4
             hold = min(nb, b_ + 0.3)
             if (i == 0 or a - 0.05 <= t) and t < hold:
+                if FRASES[i][0] in 'ga':      # habla el doctor: palabras reveladas una a una, sobre el pecho
+                    im = subs_doctor(im, palabras_frase(i), t, 1 - ph(t, hold - 0.15, hold)); break
                 fi = 1.0 if i == 0 and t < 0.5 else ph(t, a - 0.05, a + 0.12)
                 caption(im, txt, min(fi, 1 - ph(t, hold - 0.12, hold))); break
     return im
@@ -364,6 +366,23 @@ FRASES = [
     ('a', 28.84, 31.40, 'Si a un familiar o a alguien a quien quieres'),
     ('a', 31.70, 34.10, 'le faltan dientes, mándale este vídeo.'),
 ]
+_PF = {}
+def palabras_frase(i):
+    """[(palabra, instante en el montaje)] de la frase i: inicios de palabra de la transcripción de su pista si
+    coinciden en número; si no, repartidos por caracteres entre el inicio y el fin de la frase."""
+    if i not in _PF:
+        pista, a, e, txt = FRASES[i]; ps = txt.split()
+        tr = {'g': lambda x: x, 'm': m2t, 'a': a2t}[pista]
+        pj = json.load(open(os.path.join(SAL, 'palabras.json')))['voz' if pista == 'm' else 'avatar-audio']
+        cand = [w for w in pj if a - 0.08 <= w[1] < e]
+        if len(cand) == len(ps): ts = [w[1] for w in cand]
+        else:
+            tot = len(txt); ts = []; pos = 0
+            for w_ in ps: ts.append(a + (e - a) * pos / tot); pos += len(w_) + 1
+        ts[0] = min(ts[0], a)
+        _PF[i] = [(w_, tr(t_) - (0.3 if (i == 0 and k == 0) else 0)) for k, (w_, t_) in enumerate(zip(ps, ts))]
+    return _PF[i]
+
 def subtitulos():
     tr = {'g': lambda x: x, 'm': m2t, 'a': a2t}
     subs = [[round(tr[p](a), 3), round(tr[p](e), 3), t_] for p, a, e, t_ in FRASES]
