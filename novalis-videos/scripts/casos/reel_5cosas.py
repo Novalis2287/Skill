@@ -191,7 +191,12 @@ def main():
                     '-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
                     '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-profile:v', 'high', '-level', '4.1',
                     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
-                    '-an', '-movflags', '+faststart', out], check=True)
+                    '-an', out + '.tmp.mp4'], check=True)
+    # BT.709 solo dentro del vídeo (VUI), sin caja «colr» en el contenedor, igual que los originales de HeyGen/CapCut:
+    # con esa caja el iPhone y QuickTime aplican su gestión de color y el reel se ve distinto al original.
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', out + '.tmp.mp4', '-c', 'copy', '-color_primaries', 'unknown',
+                    '-color_trc', 'unknown', '-colorspace', 'unknown', '-movflags', '+faststart', out], check=True)
+    os.remove(out + '.tmp.mp4')
     print('listo', out)
 
 if __name__ == '__main__':
