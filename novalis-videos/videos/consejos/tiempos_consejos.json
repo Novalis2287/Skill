@@ -1,0 +1,37 @@
+{
+ "consejos": [
+  {
+   "n": 1,
+   "t": 3.6,
+   "titulo": "Cepillar con fuerza",
+   "frase": "Cepillo suave: apretar daña esmalte y encía."
+  },
+  {
+   "n": 2,
+   "t": 6.6,
+   "titulo": "Cepillarte justo tras el zumo",
+   "frase": "Espera 30–60 min tras zumos o refrescos."
+  },
+  {
+   "n": 3,
+   "t": 9.6,
+   "titulo": "Usar solo el cepillo",
+   "frase": "Entre los dientes: hilo o cepillo interdental."
+  },
+  {
+   "n": 4,
+   "t": 12.6,
+   "titulo": "Ignorar si sangran las encías",
+   "frase": "No es normal: suele ser inflamación."
+  },
+  {
+   "n": 5,
+   "t": 15.6,
+   "titulo": "No mirar el flúor de la pasta",
+   "frase": "Adultos: 1.450 ppm. Míralo en el tubo."
+  }
+ ],
+ "guardalo": 19.0,
+ "cartela": 22.5,
+ "fin": 25.0
+}
