@@ -4,14 +4,13 @@
 se pasan a RGB con la matriz BT.709 exacta y se vuelven a codificar con la misma matriz y etiquetas.
 
 Material (fuera del repositorio, en videos/consejos/src/):
-  A.mov        doctor mirando a cámara (gancho, se usan 0–3 s)
-  doctor2.mov  doctor escribiendo (se usan solo 0–8,0 s: desde 8,1 s hay cartela de CapCut)
-Los dos se escalan a 1097×1920 y se recortan al centro a 1080×1920. La chapa azul con el nombre se borra
+  toma.mov     toma continua: mira a cámara (gancho, 0–3 s) y se pone a escribir (3 s–fin, a cámara lenta)
+Se escala a 1097×1920 y se recortan al centro a 1080×1920. La chapa azul con el nombre se borra
 fotograma a fotograma (se detecta por el azul y se rellena con inpaint).
 
 Estructura (25 s):
   0–3      gancho: vídeo A; pastillas «5 COSAS QUE HACES MAL» / «AL LAVARTE LOS DIENTES» hasta la cartela
-  3–19     vídeo B a cámara lenta ×0,5 (0–8 s → 16 s) con interpolación de movimiento; panel de cristal que
+  3–19     resto de la toma a cámara lenta (≈×0,36: 3–8,8 s → 16 s) con interpolación de movimiento; panel de cristal que
            crece con cada consejo (tiempos en CONSEJOS, también en tiempos_consejos.json para la voz)
   19–22,5  último fotograma de B congelado + pastilla azul «Guárdalo para no olvidarlo»
   22,5–25  cartela Novalis
@@ -52,9 +51,10 @@ Y_PASTILLAS = 95
 def ease(x): x = min(1, max(0, x)); return 1 - (1 - x) ** 3
 
 # ------------------------------------------------------------------ preparación
-def _extraer(origen, destino, hasta):
+def _extraer(origen, destino, hasta, desde=0.0):
     os.makedirs(destino, exist_ok=True)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', origen, '-t', f'{hasta:.3f}', '-vf',
+    for f_ in os.listdir(destino): os.remove(os.path.join(destino, f_))
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{desde:.3f}', '-i', origen, '-t', f'{hasta - desde:.3f}', '-vf',
                     f'fps={FPS},scale=1097:1920:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp:'
                     f'in_color_matrix=bt709:in_range=tv:out_color_matrix=bt709:out_range=pc,crop={W}:{H},format=rgb24',
                     os.path.join(destino, '%04d.png')], check=True)
@@ -69,11 +69,18 @@ def _extraer(origen, destino, hasta):
     return len(os.listdir(destino))
 
 def preparar():
-    print('A:', _extraer(os.path.join(SRC, 'A.mov'), A_FR, T_B))
-    print('B:', _extraer(os.path.join(SRC, 'doctor2.mov'), B_FR, 8.0))
+    # una sola toma continua (src/toma.mov): mira a cámara y se pone a escribir; sin cortes, sin saltos de color.
+    # (Antes: A.mov 0–3 s + doctor2.mov 0–8 s; B era más cálido y se notaba el cambio de color en el corte.)
+    toma = os.path.join(SRC, 'toma.mov')
+    dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', toma],
+                               capture_output=True, text=True).stdout)
+    print('A:', _extraer(toma, A_FR, T_B))
+    nb = _extraer(toma, B_FR, dur - 0.05, T_B); vel = nb / FPS / (T_CONG - T_B)
+    print('B:', nb, f'velocidad {vel:.3f}')
     os.makedirs(B_LENTO, exist_ok=True)
+    for f_ in os.listdir(B_LENTO): os.remove(os.path.join(B_LENTO, f_))
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(B_FR, '%04d.png'),
-                    '-vf', f'setpts=PTS/0.5,minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1',
+                    '-vf', f'setpts=PTS/{vel:.4f},minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1',
                     '-start_number', '1', os.path.join(B_LENTO, '%04d.png')], check=True)
     print('B lento:', len(os.listdir(B_LENTO)))
     json.dump({'consejos': [{'n': int(n), 't': t, 'titulo': ti, 'frase': fr} for t, n, ti, fr in CONSEJOS],
