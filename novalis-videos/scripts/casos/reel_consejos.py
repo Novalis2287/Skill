@@ -3,7 +3,7 @@
 Fondo: clip de HeyGen del Dr. Martín con bata escribiendo en un portapapeles (videos/consejos/src/doctor2.mov, 10 s,
 fuera del repositorio). La chapa azul con su nombre se borra fotograma a fotograma (se detecta por el azul y se
 rellena con inpaint) y además queda debajo del panel de cristal.
-Título desde el primer fotograma; los 5 consejos entran uno a uno en los primeros 2 s y se quedan para leerlos.
+Título desde el primer fotograma; el clip va ralentizado a ~12 s; los consejos entran uno a uno cada 1,4 s (el 1 ya está en el primer fotograma) y se quedan para leerlos.
 Sin cartela final para que el reel enlace en bucle.
 
 Uso (desde novalis-videos/):
@@ -32,7 +32,7 @@ CONSEJOS = [('1', 'Cepillo suave, no fuerte', 'Apretar más desgasta esmalte y e
             ('4', '¿Te sangran las encías?', 'No es normal: suele ser inflamación.'),
             ('5', 'Pasta con 1.450 ppm de flúor', 'En adultos. Míralo en el tubo.')]
 PANEL = (50, 900, W - 100, 830)        # x, y, ancho, alto: tapa la zona de la chapa (y 1010–1220)
-T0, PASO, DUR_E = -0.30, 0.40, 0.30    # entrada de cada consejo
+T0, PASO, DUR_E = -0.45, 1.40, 0.45    # entrada de cada consejo
 
 def ease(x): x = min(1, max(0, x)); return 1 - (1 - x) ** 3
 
@@ -52,9 +52,16 @@ def preparar():
         if len(ys) < 200: continue
         m[:] = 0; m[ys.min() - 12: ys.max() + 13, xs.min() - 12: xs.max() + 13] = 255
         Image.fromarray(cv2.inpaint(a, m, 9, cv2.INPAINT_TELEA)).save(p, compress_level=1)
-    print(len(os.listdir(FR_SRC)), 'fotogramas')
+    # ralentizado a ~12 s (velocidad 0,675) con interpolación de movimiento para que no dé saltos
+    os.makedirs(FR_LENTO, exist_ok=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(FR_SRC, '%04d.png'),
+                    '-vf', f'setpts=PTS/{VELOCIDAD},minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1',
+                    '-start_number', '1', os.path.join(FR_LENTO, '%04d.png')], check=True)
+    print(len(os.listdir(FR_LENTO)), 'fotogramas')
 
-N_SRC = len(os.listdir(FR_SRC)) if os.path.isdir(FR_SRC) else 0
+VELOCIDAD = 0.675
+FR_LENTO = os.path.join(SRC, 'fr12')
+N_SRC = len(os.listdir(FR_LENTO)) if os.path.isdir(FR_LENTO) else 0
 
 def _bloque(im, y, txt, fs, bg, fg, pad=26):
     d = ImageDraw.Draw(im); f = F(PB, fs); x0, y0, x1, y1 = d.textbbox((0, 0), txt, font=f); w, h = x1 - x0, y1 - y0
@@ -66,7 +73,7 @@ def _bloque(im, y, txt, fs, bg, fg, pad=26):
 
 def frame(t):
     n = min(N_SRC, int(t * FPS) + 1)
-    im = Image.open(os.path.join(FR_SRC, '%04d.png' % n)).convert('RGBA')
+    im = Image.open(os.path.join(FR_LENTO, '%04d.png' % n)).convert('RGBA')
     y = Y_TITULO
     for i, (txt, fs, col) in enumerate(TITULO):
         y = _bloque(im, y + (10 if i else 0), txt, fs, (255, 255, 255) if i == 0 else AMA, OSC)
