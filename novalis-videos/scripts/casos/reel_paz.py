@@ -1,0 +1,262 @@
+"""Reel testimonio de paciente (videos/paz) — Clínica Novalis.
+
+1080×1920, 30 fps, SDR BT.709. Colores del vídeo intactos (matriz BT.709 exacta al pasar a RGB y al volver;
+sin caja «colr», igual que los originales). Material fuera del repositorio, en videos/paz/src/:
+  testimonio.mp4   entrevista (720×1280, 141 s)
+  antes.mov        fotos del antes (cara, sonrisa, intraoral; cartela de CapCut al final: no se usa)
+  despues.mov      fotos del después (mismas vistas)
+  palabras.json    transcripción palabra a palabra (faster-whisper)
+
+Corte (en src/corte.json): gancho con el espejo · el doctor propone ver el antes · reacción con la tablet y
+ANTES en ventana · cómo estaba · caso complejo · agradecimiento al doctor · trato y recomendación · cierre con
+el espejo y ANTES | DESPUÉS · cartela.
+Cortes en las pausas (márgenes sobre los tiempos de palabra), zoom alterno 1,00 / 1,07 para disimular los
+saltos, fundidos de audio de 30 ms.
+
+Uso (desde novalis-videos/):
+  python3 scripts/casos/reel_paz.py --preparar     # tramos del vídeo, fotos y audio montado
+  python3 scripts/casos/reel_paz.py --ver 1 6 20   # fotogramas de prueba (tiempo del montaje)
+  python3 scripts/casos/reel_paz.py                # render + mp4 + srt
+"""
+import os, sys, json, subprocess
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import explicativo_blanqueamiento_v2 as b
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SAL = os.path.join(RAIZ, 'videos/paz'); SRC = os.path.join(SAL, 'src'); SEG_DIR = os.path.join(SRC, 'seg')
+NOMBRE = 'testimonio-paz'
+W, H, FPS = 1080, 1920, 30
+FU = os.path.join(RAIZ, 'assets/fuentes/')
+F = lambda n, s: ImageFont.truetype(FU + n, s)
+PBI = 'Poppins-BoldItalic.ttf'
+NEGRO, BLANCO, AMARILLO, OSCURO = (17, 17, 17), (255, 255, 255), (0xF7, 0xC4, 0x30), (20, 26, 38)
+RGB = ('scale=flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp:in_color_matrix=bt709:in_range=tv:'
+       'out_color_matrix=bt709:out_range=pc,format=rgb24')
+
+# corte y subtítulos del testimonio: fuera del repositorio (src/corte.json), porque son palabras de una paciente.
+#   {"tramos": [[inicio, fin], …] (1.ª y última palabra, tiempos del original),
+#    "subs": [[inicio, fin, texto] o [inicio, fin, texto, "D"] si habla el doctor (amarillo), …]}
+_CJ = os.path.join(SRC, 'corte.json')
+_C = json.load(open(_CJ)) if os.path.exists(_CJ) else {'tramos': [], 'subs': []}
+TRAMOS = [tuple(x) for x in _C['tramos']]
+SUBS = [tuple(x) for x in _C['subs']]
+CART_DUR = 2.5
+ZOOM = (1.0, 1.07)
+
+def _palabras(): return json.load(open(os.path.join(SRC, 'palabras.json')))
+
+def cortes():
+    """[(in, out)] en el original: un poco antes de la 1.ª palabra y un poco después de la última, sin pisar
+    la palabra de al lado (corte en la pausa)."""
+    ws = _palabras(); res = []
+    for a, e in TRAMOS:
+        prev = max([w[2] for w in ws if w[2] <= a + 0.01] + [0])
+        nxt = min([w[1] for w in ws if w[1] >= e - 0.01] + [1e9])
+        res.append((max(a - 0.15, (prev + a) / 2), min(e + 0.25, (e + nxt) / 2)))
+    return res
+
+CORTES = cortes() if os.path.exists(os.path.join(SRC, 'palabras.json')) else []
+INI = np.cumsum([0] + [o - i for i, o in CORTES]).tolist()        # inicio de cada tramo en el montaje
+T_CART = INI[-1] if INI else 0
+END = T_CART + CART_DUR
+
+def o2t(k, x):  # tiempo del original (en el tramo k) -> tiempo del montaje
+    return INI[k] + x - CORTES[k][0]
+
+def tramo_de(t):
+    for k in range(len(CORTES)):
+        if INI[k] <= t < INI[k + 1]: return k
+    return None
+
+# ------------------------------------------------------------------ preparación
+def preparar():
+    for k, (i, o) in enumerate(CORTES):
+        d = os.path.join(SEG_DIR, '%02d' % k); os.makedirs(d, exist_ok=True)
+        for f_ in os.listdir(d): os.remove(os.path.join(d, f_))
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{i:.3f}', '-i', os.path.join(SRC, 'testimonio.mp4'),
+                        '-t', f'{o - i:.3f}', '-vf', f'fps={FPS},{RGB}', os.path.join(d, '%04d.png')], check=True)
+    for nom, src, t in (('antes_cara', 'antes.mov', 1.2), ('antes_sonrisa', 'antes.mov', 3.6),
+                        ('despues_cara', 'despues.mov', 1.2), ('despues_sonrisa', 'despues.mov', 3.6)):
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(t), '-i', os.path.join(SRC, src), '-frames:v', '1',
+                        '-vf', RGB, os.path.join(SRC, nom + '.png')], check=True)
+    # audio: tramos con fundidos de 30 ms, normalizado, y silencio en la cartela
+    fl = []; n = len(CORTES)
+    for k, (i, o) in enumerate(CORTES):
+        fl.append(f'[0:a]atrim={i:.3f}:{o:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st={o - i - 0.03:.3f}:d=0.03[s{k}]')
+    fl.append(''.join(f'[s{k}]' for k in range(n)) + f'concat=n={n}:v=0:a=1,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad[o]')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, 'testimonio.mp4'), '-filter_complex', ';'.join(fl),
+                    '-map', '[o]', '-t', f'{END:.3f}', '-ac', '2', '-ar', '48000', os.path.join(SAL, 'audio.wav')], check=True)
+    srt(os.path.join(SRC, NOMBRE + '.srt'))
+    print('tramos:', [(round(i, 2), round(o, 2)) for i, o in CORTES]); print('montaje', round(T_CART, 2), '+ cartela =', round(END, 2), 's')
+
+def srt(path):
+    def ts(x): h, r = divmod(x, 3600); m, s = divmod(r, 60); return f'{int(h):02d}:{int(m):02d}:{int(s):02d},{int(round((s % 1) * 1000)):03d}'
+    out = []
+    for n, (a, e, txt, *_) in enumerate(sorted(_subs_montaje(), key=lambda x: x[0]), 1): out += [str(n), f'{ts(a)} --> {ts(e)}', txt, '']
+    open(path, 'w').write('\n'.join(out))
+
+def _subs_montaje():
+    res = []
+    for s in SUBS:
+        a, e = s[0], s[1]
+        for k, (i, o) in enumerate(CORTES):
+            if i - 0.01 <= a and e <= o + 0.01: res.append((o2t(k, a), o2t(k, e) + 0.15, s[2], s[3] if len(s) > 3 else 'P')); break
+    for j in range(len(res) - 1):                       # que no se solapen
+        if res[j][1] > res[j + 1][0]: res[j] = (res[j][0], res[j + 1][0], res[j][2], res[j][3])
+    return res
+
+# ------------------------------------------------------------------ gráficos
+def _sombra(capa, caja, r, fuerza=150, blur=16, dy=8):
+    m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle([caja[0], caja[1] + dy, caja[2], caja[3] + dy], r, fill=fuerza)
+    s = Image.new('RGBA', (W, H), (0, 0, 0, 255)); s.putalpha(m.filter(ImageFilter.GaussianBlur(blur))); capa.alpha_composite(s)
+
+def _alfa(capa, a):
+    if a < 1: capa.putalpha(capa.getchannel('A').point(lambda v: int(v * a)))
+    return capa
+
+def pastilla(im, cx, y, txt, fs, fondo, color, alfa=1.0, padx=28, pady=16, r=18):
+    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); f = F(PBI, fs); d = ImageDraw.Draw(capa)
+    x0, y0, x1, y1 = d.textbbox((0, 0), txt, font=f); w, h = x1 - x0, y1 - y0
+    caja = [cx - w // 2 - padx, y, cx + w // 2 + padx, y + h + 2 * pady]
+    _sombra(capa, caja, r, 120, 14, 6); d = ImageDraw.Draw(capa)
+    d.rounded_rectangle(caja, r, fill=fondo); d.text((cx - w // 2 - x0, y + pady - y0), txt, font=f, fill=color)
+    im.alpha_composite(_alfa(capa, alfa)); return caja[3]
+
+def _cubrir(img, w, h):
+    s = max(w / img.width, h / img.height); r = img.resize((round(img.width * s), round(img.height * s)), Image.LANCZOS)
+    return r.crop(((r.width - w) // 2, (r.height - h) // 2, (r.width - w) // 2 + w, (r.height - h) // 2 + h))
+
+def tarjeta(im, contenido, caja, alfa, r=34):
+    x0, y0, x1, y1 = caja; w, h = x1 - x0, y1 - y0; esc = 0.94 + 0.06 * alfa
+    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); _sombra(capa, caja, r, 170, 24, 14)
+    m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], r, fill=255)
+    capa.paste(contenido, (x0, y0), m)
+    ImageDraw.Draw(capa).rounded_rectangle(caja, r, outline=(255, 255, 255, 230), width=5)
+    if esc < 1:
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        capa = capa.transform((W, H), Image.AFFINE, (1 / esc, 0, cx - cx / esc, 0, 1 / esc, cy - cy / esc), Image.BICUBIC)
+    im.alpha_composite(_alfa(capa, alfa))
+
+FOTOS = {}
+def foto(n):
+    if n not in FOTOS: FOTOS[n] = Image.open(os.path.join(SRC, n + '.png')).convert('RGB')
+    return FOTOS[n]
+
+CAJA = (70, 900, W - 70, 1440)
+def ventana_antes(im, t):
+    k3, k5 = 2, 4                                   # «No veas…» y «Estaba así de mal»
+    a0, a1 = o2t(k3, 42.3), INI[k5 + 1]
+    if not (a0 <= t < a1): return
+    al = min(b.ph(t, a0, a0 + 0.3), 1 - b.ph(t, a1 - 0.25, a1))
+    w, h = CAJA[2] - CAJA[0], CAJA[3] - CAJA[1]
+    cara, son = _cubrir(foto('antes_cara'), w, h), _cubrir(foto('antes_sonrisa'), w, h)
+    tc = o2t(3, 62.0); mz = b.ph(t, tc, tc + 0.35)    # cambia a la sonrisa en «a lavarme los dientes»
+    tarjeta(im, Image.blend(cara, son, mz) if mz > 0 else cara, CAJA, al)
+    pastilla(im, W // 2, CAJA[1] - 30, 'ANTES', 44, OSCURO, BLANCO, alfa=al)
+
+def antes_despues(im, t):
+    k = len(CORTES) - 1; a0 = INI[k] + 0.2
+    if t < a0: return
+    al = b.ph(t, a0, a0 + 0.35); w, h = CAJA[2] - CAJA[0], CAJA[3] - CAJA[1]
+    comp = Image.new('RGB', (w, h)); comp.paste(_cubrir(foto('antes_cara'), w // 2, h), (0, 0))
+    comp.paste(_cubrir(foto('despues_cara'), w - w // 2, h), (w // 2, 0))
+    ImageDraw.Draw(comp).rectangle([w // 2 - 3, 0, w // 2 + 3, h], fill=AMARILLO)
+    tarjeta(im, comp, CAJA, al)
+    pastilla(im, CAJA[0] + w // 4, CAJA[1] + 22, 'ANTES', 38, OSCURO, BLANCO, alfa=al)
+    pastilla(im, CAJA[0] + 3 * w // 4, CAJA[1] + 22, 'DESPUÉS', 38, AMARILLO, NEGRO, alfa=al)
+
+def subtitulo(im, t):
+    for a, e, txt, quien in SUBS_M:
+        if a <= t < e:
+            al = min(b.ph(t, a, a + 0.12), 1 - b.ph(t, e - 0.08, e))
+            f = F(PBI, 56); d = ImageDraw.Draw(Image.new('L', (1, 1)))
+            pal, lin, cur = txt.split(), [], ''
+            for p in pal:
+                if d.textlength((cur + ' ' + p).strip(), font=f) > 900: lin.append(cur); cur = p
+                else: cur = (cur + ' ' + p).strip()
+            lin.append(cur)
+            capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); sh = Image.new('L', (W, H), 0)
+            dc, ds = ImageDraw.Draw(capa), ImageDraw.Draw(sh); y = 1500
+            col = AMARILLO if quien == 'D' else BLANCO
+            for l in lin:
+                dc.text((W // 2, y), l, font=f, fill=col, anchor='ma'); ds.text((W // 2, y + 4), l, font=f, fill=200, anchor='ma'); y += 74
+            s = Image.new('RGBA', (W, H), (0, 0, 0, 255)); s.putalpha(sh.filter(ImageFilter.GaussianBlur(7)))
+            im.alpha_composite(_alfa(s, al)); im.alpha_composite(_alfa(capa, al)); return
+
+SUBS_M = _subs_montaje() if CORTES else []
+
+def cartela(t):
+    lt = t - T_CART; im = b.BG.copy(); d = ImageDraw.Draw(im, 'RGBA'); A = b.A
+    la = b.ph(lt, 0.0, 0.5); lg = b.LOGO.copy(); lg.putalpha(lg.getchannel('A').point(lambda v: int(v * la)))
+    im.paste(lg, ((W - lg.width) // 2, 520 + int(14 * (1 - la))), lg)
+    a2 = b.ph(lt, 0.2, 0.6)
+    d.text((W // 2, 820), '¿Te gustaría tener', font=b.fCap, fill=BLANCO + (A(a2),), anchor='ma')
+    d.text((W // 2, 880), 'la sonrisa de tus sueños?', font=b.fCap, fill=BLANCO + (A(a2),), anchor='ma')
+    d.text((W // 2, 1060), '681 366 800', font=F('Anton-Regular.woff', 130), fill=b.AMB + (A(b.ph(lt, 0.5, 0.9)),), anchor='mm')
+    return im
+
+# ------------------------------------------------------------------ montaje
+def video(t):
+    k = tramo_de(t); d = os.path.join(SEG_DIR, '%02d' % k); n = len(os.listdir(d))
+    fr = Image.open(os.path.join(d, '%04d.png' % min(n, int(round((t - INI[k]) * FPS)) + 1))).convert('RGB')
+    z = ZOOM[k % 2]; fw, fh = round(W * z), round(H * z)
+    im = fr.resize((fw, fh), Image.LANCZOS)
+    x0 = (fw - W) // 2; y0 = round((fh - H) * 0.30)              # el zoom se centra en la cara (tercio superior)
+    return im.crop((x0, y0, x0 + W, y0 + H)).convert('RGBA')
+
+def frame(t):
+    if t >= T_CART:
+        im = cartela(t)
+        if t < T_CART + 0.2: im = Image.blend(frame(T_CART - 1 / FPS), im, b.ph(t, T_CART, T_CART + 0.2))
+        return im
+    im = video(t)
+    if t < INI[2]:                                    # gancho: hasta que llega la tablet
+        al = 1 - b.ph(t, INI[2] - 0.25, INI[2])
+        y = pastilla(im, W // 2, 95, 'LA REACCIÓN DE PAZ', 58, BLANCO, NEGRO, alfa=al)
+        pastilla(im, W // 2, y + 12, 'AL VER SU ANTES', 58, AMARILLO, NEGRO, alfa=al)
+    k5 = 5
+    if INI[k5] <= t < o2t(k5, 80.6):                  # caso complejo
+        al = min(b.ph(t, INI[k5], INI[k5] + 0.3), 1 - b.ph(t, o2t(k5, 80.3), o2t(k5, 80.6)))
+        pastilla(im, W // 2, 110, 'CASO DE ALTA COMPLEJIDAD', 54, AMARILLO, NEGRO, alfa=al)
+    ventana_antes(im, t)
+    antes_despues(im, t)
+    subtitulo(im, t)
+    return im.convert('RGB')
+
+def main():
+    args = sys.argv[1:]
+    if args and args[0] == '--preparar': preparar(); return
+    if args and args[0] == '--ver':
+        pv = os.path.join(SAL, 'prev'); os.makedirs(pv, exist_ok=True)
+        for x in args[1:]: frame(float(x)).save(os.path.join(pv, f'p_{float(x):05.2f}.png'))
+        return
+    if args and args[0] == '--rango':
+        for i in range(int(args[1]), int(args[2])): frame(i / FPS).save(os.path.join(SAL, 'fr', f'f{i:05d}.png'), compress_level=1)
+        return
+    fr = os.path.join(SAL, 'fr'); os.makedirs(fr, exist_ok=True)
+    for f_ in os.listdir(fr): os.remove(os.path.join(fr, f_))
+    N = int(round(END * FPS)); k = 4; paso = (N + k - 1) // k
+    ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * paso), str(min(N, (i + 1) * paso))]) for i in range(k)]
+    for p in ps: p.wait()
+    out = os.path.join(SAL, NOMBRE + '.mp4'); tmp = out + '.tmp.mp4'
+    # dos pasadas a 2550 kb/s: ~18,5 MB para 53,5 s (límite de 20 MB)
+    base = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
+    vid = ['-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
+           '-c:v', 'libx264', '-preset', 'veryslow', '-b:v', '2550k', '-maxrate', '4500k', '-bufsize', '4500k',
+           '-profile:v', 'high', '-level', '4.1', '-passlogfile', os.path.join(SAL, 'pase'),
+           '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
+    subprocess.run(base + vid + ['-pass', '1', '-an', '-f', 'mp4', os.devnull], check=True)
+    subprocess.run(base + ['-i', os.path.join(SAL, 'audio.wav')] + vid + ['-pass', '2', '-c:a', 'aac', '-b:a', '192k',
+                   '-ar', '48000', '-shortest', tmp], check=True)
+    for f_ in os.listdir(SAL):
+        if f_.startswith('pase'): os.remove(os.path.join(SAL, f_))
+    # BT.709 solo dentro del vídeo, sin caja «colr» (igual que los originales: el iPhone no le aplica gestión de color)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp, '-c', 'copy', '-color_primaries', 'unknown',
+                    '-color_trc', 'unknown', '-colorspace', 'unknown', '-movflags', '+faststart', out], check=True)
+    os.remove(tmp); print('listo', out, f'{END:.1f} s')
+
+if __name__ == '__main__':
+    main()
