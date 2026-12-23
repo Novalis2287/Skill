@@ -215,8 +215,8 @@ def subtitulo(im, t):
             ImageDraw.Draw(capa).text((W // 2, yc), txt, font=f, fill=col, anchor='mm')
             # sombra como el ejemplo: halo oscuro amplio y suave + sombra corta debajo para que la letra se despegue
             ImageDraw.Draw(sh).text((W // 2, yc + 5), txt, font=f, fill=255, anchor='mm')
-            halo = sh.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(16)).point(lambda v: int(v * 0.70))
-            corta = sh.filter(ImageFilter.GaussianBlur(4)).point(lambda v: int(v * 0.45))
+            halo = sh.filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(18)).point(lambda v: min(255, int(v * 1.05)))
+            corta = sh.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(5)).point(lambda v: int(v * 0.70))
             s_ = Image.new('RGBA', (W, H), (0, 0, 0, 255)); s_.putalpha(ImageChops.lighter(halo, corta))
             im.alpha_composite(_alfa(s_, al)); im.alpha_composite(_alfa(capa, al)); return
 
