@@ -20,7 +20,7 @@ Uso (desde novalis-videos/):
 """
 import os, sys, json, subprocess
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageEnhance
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import explicativo_blanqueamiento_v2 as b
@@ -33,6 +33,9 @@ FU = os.path.join(RAIZ, 'assets/fuentes/')
 F = lambda n, s: ImageFont.truetype(FU + n, s)
 PBI = 'Poppins-BoldItalic.ttf'
 NEGRO, BLANCO, AMARILLO, OSCURO = (17, 17, 17), (255, 255, 255), (0xF7, 0xC4, 0x30), (20, 26, 38)
+AZUL, AZUL_OSC, AZUL_CLARO = (23, 134, 215), (6, 69, 107), (166, 219, 244)      # azules Novalis (logo, paleta)
+def F_SUB(s):
+    f = ImageFont.truetype(FU + 'OpenSans.ttf', s); f.set_variation_by_name('SemiBold'); return f
 RGB = ('scale=flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp:in_color_matrix=bt709:in_range=tv:'
        'out_color_matrix=bt709:out_range=pc,format=rgb24')
 
@@ -44,7 +47,7 @@ _C = json.load(open(_CJ)) if os.path.exists(_CJ) else {'tramos': [], 'subs': []}
 TRAMOS = [tuple(x) for x in _C['tramos']]
 SUBS = [tuple(x) for x in _C['subs']]
 CART_DUR = 2.5
-ZOOM = (1.0, 1.07)
+ZOOM = (1.0, 1.035)      # zoom alterno suave en los cortes (más zoom = más pérdida de nitidez: el original es 720p)
 
 def _palabras(): return json.load(open(os.path.join(SRC, 'palabras.json')))
 
@@ -141,8 +144,12 @@ def tarjeta(im, contenido, caja, alfa, r=34):
     im.alpha_composite(_alfa(capa, alfa))
 
 FOTOS = {}
+def mejora(img):
+    """Mejora sutil de las fotos clínicas (salían grisáceas): niveles automáticos al 50 %, +5 % contraste, +8 % color."""
+    img = Image.blend(img, ImageOps.autocontrast(img, cutoff=0.5), 0.5)
+    return ImageEnhance.Color(ImageEnhance.Contrast(img).enhance(1.05)).enhance(1.08)
 def foto(n):
-    if n not in FOTOS: FOTOS[n] = Image.open(os.path.join(SRC, n + '.png')).convert('RGB')
+    if n not in FOTOS: FOTOS[n] = mejora(Image.open(os.path.join(SRC, n + '.png')).convert('RGB'))
     return FOTOS[n]
 
 CAJA = (70, 900, W - 70, 1440)
@@ -155,7 +162,7 @@ def ventana_antes(im, t):
     cara, son = _cubrir(foto('antes_cara'), w, h), _cubrir(foto('antes_sonrisa'), w, h)
     tc = o2t(3, 62.0); mz = b.ph(t, tc, tc + 0.35)    # cambia a la sonrisa en «a lavarme los dientes»
     tarjeta(im, Image.blend(cara, son, mz) if mz > 0 else cara, CAJA, al)
-    pastilla(im, W // 2, CAJA[1] - 30, 'ANTES', 44, OSCURO, BLANCO, alfa=al)
+    pastilla(im, W // 2, CAJA[1] - 30, 'ANTES', 44, AZUL_OSC, BLANCO, alfa=al)
 
 def antes_despues(im, t):
     k = len(CORTES) - 1; a0 = INI[k] + 0.2
@@ -163,30 +170,59 @@ def antes_despues(im, t):
     al = b.ph(t, a0, a0 + 0.35); w, h = CAJA[2] - CAJA[0], CAJA[3] - CAJA[1]
     comp = Image.new('RGB', (w, h)); comp.paste(_cubrir(foto('antes_cara'), w // 2, h), (0, 0))
     comp.paste(_cubrir(foto('despues_cara'), w - w // 2, h), (w // 2, 0))
-    ImageDraw.Draw(comp).rectangle([w // 2 - 3, 0, w // 2 + 3, h], fill=AMARILLO)
+    ImageDraw.Draw(comp).rectangle([w // 2 - 3, 0, w // 2 + 3, h], fill=BLANCO)
     tarjeta(im, comp, CAJA, al)
-    pastilla(im, CAJA[0] + w // 4, CAJA[1] + 22, 'ANTES', 38, OSCURO, BLANCO, alfa=al)
-    pastilla(im, CAJA[0] + 3 * w // 4, CAJA[1] + 22, 'DESPUÉS', 38, AMARILLO, NEGRO, alfa=al)
+    pastilla(im, CAJA[0] + w // 4, CAJA[1] + 22, 'ANTES', 38, AZUL_OSC, BLANCO, alfa=al)
+    pastilla(im, CAJA[0] + 3 * w // 4, CAJA[1] + 22, 'DESPUÉS', 38, AZUL, BLANCO, alfa=al)
+
+def _hay_fotos(t):
+    k = len(CORTES) - 1
+    return (o2t(2, 42.3) <= t < INI[5]) or t >= INI[k] + 0.2
+
+def grupos():
+    """Subtítulos en grupos cortos (2–3 palabras, ≤ 17 letras, cortando en la puntuación), con el inicio de cada
+    palabra de la transcripción (si el recuento cuadra; si no, repartidos por letras)."""
+    ws = _palabras(); res = []
+    for a, e, txt, quien in SUBS_M:
+        ps = txt.split(); oa = None
+        for k, (i, o) in enumerate(CORTES):
+            if INI[k] - 0.01 <= a < INI[k + 1]: oa = (k, i)
+        k, i = oa; ao, eo = a - INI[k] + i, e - 0.15 - INI[k] + i
+        cand = [w[1] for w in ws if ao - 0.08 <= w[1] < eo + 0.02]
+        if len(cand) == len(ps): ts = [INI[k] + x - i for x in cand]
+        else:
+            tot = len(txt); ts = []; pos = 0
+            for w_ in ps: ts.append(a + (e - 0.15 - a) * pos / tot); pos += len(w_) + 1
+        g, cur = [], []
+        for j, w_ in enumerate(ps):
+            if cur and (len(' '.join([ps[c] for c in cur] + [w_])) > 17 or len(cur) >= 3): g.append(cur); cur = []
+            cur.append(j)
+            if w_[-1] in '.,!?…:;' and len(' '.join(ps[c] for c in cur)) >= 6: g.append(cur); cur = []
+        if cur: g.append(cur)
+        for n_, gg in enumerate(g):
+            fin = ts[g[n_ + 1][0]] if n_ + 1 < len(g) else e
+            res.append((ts[gg[0]], fin, ' '.join(ps[j] for j in gg), quien))
+    return res
 
 def subtitulo(im, t):
-    for a, e, txt, quien in SUBS_M:
+    for a, e, txt, quien in GRUPOS:
         if a <= t < e:
-            al = min(b.ph(t, a, a + 0.12), 1 - b.ph(t, e - 0.08, e))
-            f = F(PBI, 56); d = ImageDraw.Draw(Image.new('L', (1, 1)))
-            pal, lin, cur = txt.split(), [], ''
-            for p in pal:
-                if d.textlength((cur + ' ' + p).strip(), font=f) > 900: lin.append(cur); cur = p
-                else: cur = (cur + ' ' + p).strip()
-            lin.append(cur)
+            al = min(b.ph(t, a, a + 0.08), 1 - b.ph(t, e - 0.05, e))
+            fotos = _hay_fotos(t); f = F_SUB(84 if fotos else 104)
+            yc = 1530 if fotos else 1170                 # centro del texto: en el pecho; bajo la tarjeta si hay fotos
             capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); sh = Image.new('L', (W, H), 0)
-            dc, ds = ImageDraw.Draw(capa), ImageDraw.Draw(sh); y = 1500
-            col = AMARILLO if quien == 'D' else BLANCO
-            for l in lin:
-                dc.text((W // 2, y), l, font=f, fill=col, anchor='ma'); ds.text((W // 2, y + 4), l, font=f, fill=200, anchor='ma'); y += 74
-            s = Image.new('RGBA', (W, H), (0, 0, 0, 255)); s.putalpha(sh.filter(ImageFilter.GaussianBlur(7)))
-            im.alpha_composite(_alfa(s, al)); im.alpha_composite(_alfa(capa, al)); return
+            col = AZUL_CLARO if quien == 'D' else BLANCO
+            ImageDraw.Draw(capa).text((W // 2, yc), txt, font=f, fill=col, anchor='mm')
+            ImageDraw.Draw(sh).text((W // 2 + 2, yc + 6), txt, font=f, fill=210, anchor='mm')
+            s_ = Image.new('RGBA', (W, H), (0, 0, 0, 255)); s_.putalpha(sh.filter(ImageFilter.GaussianBlur(10)))
+            im.alpha_composite(_alfa(s_, al * 0.85)); im.alpha_composite(_alfa(capa, al)); return
 
 SUBS_M = _subs_montaje() if CORTES else []
+GRUPOS = grupos() if CORTES else []
+Y_ROT = 880          # rótulos en el centro, sobre el pecho: entre la cara y los subtítulos
+_lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA')
+_lg = _lg.resize((120, round(120 * _lg.height / _lg.width)), Image.LANCZOS)
+LOGO_PEQ = Image.new('RGBA', _lg.size, AZUL + (0,)); LOGO_PEQ.putalpha(_lg.getchannel('A'))   # logo en el azul del ejemplo
 
 def cartela(t):
     lt = t - T_CART; im = b.BG.copy(); d = ImageDraw.Draw(im, 'RGBA'); A = b.A
@@ -205,7 +241,8 @@ def video(t):
     z = ZOOM[k % 2]; fw, fh = round(W * z), round(H * z)
     im = fr.resize((fw, fh), Image.LANCZOS)
     x0 = (fw - W) // 2; y0 = round((fh - H) * 0.30)              # el zoom se centra en la cara (tercio superior)
-    return im.crop((x0, y0, x0 + W, y0 + H)).convert('RGBA')
+    im = im.crop((x0, y0, x0 + W, y0 + H)).filter(ImageFilter.UnsharpMask(radius=1.6, percent=50, threshold=2))  # recupera el detalle perdido al ampliar 720p→1080p
+    return im.convert('RGBA')
 
 def frame(t):
     if t >= T_CART:
@@ -215,12 +252,13 @@ def frame(t):
     im = video(t)
     if t < INI[2]:                                    # gancho: hasta que llega la tablet
         al = 1 - b.ph(t, INI[2] - 0.25, INI[2])
-        y = pastilla(im, W // 2, 95, 'LA REACCIÓN DE PAZ', 58, BLANCO, NEGRO, alfa=al)
-        pastilla(im, W // 2, y + 12, 'AL VER SU ANTES', 58, AMARILLO, NEGRO, alfa=al)
+        y = pastilla(im, W // 2, Y_ROT, 'LA REACCIÓN DE PAZ', 58, AZUL, BLANCO, alfa=al)
+        pastilla(im, W // 2, y + 12, 'AL VER SU ANTES', 58, BLANCO, AZUL, alfa=al)
     k5 = 5
     if INI[k5] <= t < o2t(k5, 80.6):                  # caso complejo
         al = min(b.ph(t, INI[k5], INI[k5] + 0.3), 1 - b.ph(t, o2t(k5, 80.3), o2t(k5, 80.6)))
-        pastilla(im, W // 2, 110, 'CASO DE ALTA COMPLEJIDAD', 54, AMARILLO, NEGRO, alfa=al)
+        pastilla(im, W // 2, Y_ROT + 40, 'CASO DE ALTA COMPLEJIDAD', 50, AZUL, BLANCO, alfa=al)   # centrado, sin tapar la cara
+    im.alpha_composite(LOGO_PEQ, (48, 70))
     ventana_antes(im, t)
     antes_despues(im, t)
     subtitulo(im, t)
@@ -242,14 +280,14 @@ def main():
     ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * paso), str(min(N, (i + 1) * paso))]) for i in range(k)]
     for p in ps: p.wait()
     out = os.path.join(SAL, NOMBRE + '.mp4'); tmp = out + '.tmp.mp4'
-    # dos pasadas a 2550 kb/s: ~18,5 MB para 53,5 s (límite de 20 MB)
+    # dos pasadas a 2700 + 160 kb/s: ~19,2 MB para 53,5 s (límite de 20 MB)
     base = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
     vid = ['-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
-           '-c:v', 'libx264', '-preset', 'veryslow', '-b:v', '2550k', '-maxrate', '4500k', '-bufsize', '4500k',
+           '-c:v', 'libx264', '-preset', 'veryslow', '-b:v', '2700k', '-maxrate', '5000k', '-bufsize', '5000k',
            '-profile:v', 'high', '-level', '4.1', '-passlogfile', os.path.join(SAL, 'pase'),
            '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
     subprocess.run(base + vid + ['-pass', '1', '-an', '-f', 'mp4', os.devnull], check=True)
-    subprocess.run(base + ['-i', os.path.join(SAL, 'audio.wav')] + vid + ['-pass', '2', '-c:a', 'aac', '-b:a', '192k',
+    subprocess.run(base + ['-i', os.path.join(SAL, 'audio.wav')] + vid + ['-pass', '2', '-c:a', 'aac', '-b:a', '160k',
                    '-ar', '48000', '-shortest', tmp], check=True)
     for f_ in os.listdir(SAL):
         if f_.startswith('pase'): os.remove(os.path.join(SAL, f_))
