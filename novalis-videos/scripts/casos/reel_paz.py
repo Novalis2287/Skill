@@ -20,7 +20,7 @@ Uso (desde novalis-videos/):
 """
 import os, sys, json, subprocess
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageEnhance
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageEnhance, ImageChops
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import explicativo_blanqueamiento_v2 as b
@@ -211,15 +211,18 @@ def subtitulo(im, t):
             fotos = _hay_fotos(t); f = F_SUB(84 if fotos else 104)
             yc = 1530 if fotos else 1170                 # centro del texto: en el pecho; bajo la tarjeta si hay fotos
             capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); sh = Image.new('L', (W, H), 0)
-            col = AZUL_CLARO if quien == 'D' else BLANCO
+            col = BLANCO
             ImageDraw.Draw(capa).text((W // 2, yc), txt, font=f, fill=col, anchor='mm')
-            ImageDraw.Draw(sh).text((W // 2 + 2, yc + 6), txt, font=f, fill=210, anchor='mm')
-            s_ = Image.new('RGBA', (W, H), (0, 0, 0, 255)); s_.putalpha(sh.filter(ImageFilter.GaussianBlur(10)))
-            im.alpha_composite(_alfa(s_, al * 0.85)); im.alpha_composite(_alfa(capa, al)); return
+            # sombra como el ejemplo: halo oscuro amplio y suave + sombra corta debajo para que la letra se despegue
+            ImageDraw.Draw(sh).text((W // 2, yc + 5), txt, font=f, fill=255, anchor='mm')
+            halo = sh.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(16)).point(lambda v: int(v * 0.70))
+            corta = sh.filter(ImageFilter.GaussianBlur(4)).point(lambda v: int(v * 0.45))
+            s_ = Image.new('RGBA', (W, H), (0, 0, 0, 255)); s_.putalpha(ImageChops.lighter(halo, corta))
+            im.alpha_composite(_alfa(s_, al)); im.alpha_composite(_alfa(capa, al)); return
 
 SUBS_M = _subs_montaje() if CORTES else []
 GRUPOS = grupos() if CORTES else []
-Y_ROT = 880          # rótulos en el centro, sobre el pecho: entre la cara y los subtítulos
+Y_ROT = 66           # rótulos arriba, a la altura del logo y por encima de la cabeza
 _lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA')
 _lg = _lg.resize((120, round(120 * _lg.height / _lg.width)), Image.LANCZOS)
 LOGO_PEQ = Image.new('RGBA', _lg.size, AZUL + (0,)); LOGO_PEQ.putalpha(_lg.getchannel('A'))   # logo en el azul del ejemplo
@@ -252,12 +255,12 @@ def frame(t):
     im = video(t)
     if t < INI[2]:                                    # gancho: hasta que llega la tablet
         al = 1 - b.ph(t, INI[2] - 0.25, INI[2])
-        y = pastilla(im, W // 2, Y_ROT, 'LA REACCIÓN DE PAZ', 58, AZUL, BLANCO, alfa=al)
-        pastilla(im, W // 2, y + 12, 'AL VER SU ANTES', 58, BLANCO, AZUL, alfa=al)
+        y = pastilla(im, W // 2 + 40, Y_ROT, 'LA REACCIÓN DE PAZ', 54, AZUL, BLANCO, alfa=al)
+        pastilla(im, W // 2 + 40, y + 10, 'AL VER SU ANTES', 54, BLANCO, AZUL, alfa=al)
     k5 = 5
     if INI[k5] <= t < o2t(k5, 80.6):                  # caso complejo
         al = min(b.ph(t, INI[k5], INI[k5] + 0.3), 1 - b.ph(t, o2t(k5, 80.3), o2t(k5, 80.6)))
-        pastilla(im, W // 2, Y_ROT + 40, 'CASO DE ALTA COMPLEJIDAD', 50, AZUL, BLANCO, alfa=al)   # centrado, sin tapar la cara
+        pastilla(im, W // 2 + 40, Y_ROT, 'CASO DE ALTA COMPLEJIDAD', 46, AZUL, BLANCO, alfa=al)   # arriba, sin tapar la cara
     im.alpha_composite(LOGO_PEQ, (48, 70))
     ventana_antes(im, t)
     antes_despues(im, t)
