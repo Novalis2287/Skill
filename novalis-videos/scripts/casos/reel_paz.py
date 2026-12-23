@@ -199,6 +199,16 @@ def grupos():
             cur.append(j)
             if w_[-1] in '.,!?…:;' and len(' '.join(ps[c] for c in cur)) >= 6: g.append(cur); cur = []
         if cur: g.append(cur)
+        # no cerrar un grupo en palabra corta de enlace (de, la, los…): pasa al grupo siguiente
+        CORTAS = {'de', 'la', 'el', 'los', 'las', 'a', 'en', 'y', 'que', 'con', 'mi', 'no', 'un', 'una', 'te', 'me', 'se', 'lo', 'al', 'del', 'para', 'por'}
+        for n_ in range(len(g) - 1):
+            while len(g[n_]) > 1 and ps[g[n_][-1]].lower().strip('¡¿') in CORTAS: g[n_ + 1].insert(0, g[n_].pop())
+        g = [x for x in g if x]
+        # una palabra corta sola (Es, Así, los, No…) se une al grupo siguiente
+        n_ = 0
+        while n_ < len(g) - 1:
+            if len(g[n_]) == 1 and len(ps[g[n_][0]]) <= 5 and ps[g[n_][0]][-1] not in '.,!?…': g[n_ + 1] = g[n_] + g[n_ + 1]; del g[n_]
+            else: n_ += 1
         for n_, gg in enumerate(g):
             fin = ts[g[n_ + 1][0]] if n_ + 1 < len(g) else e
             res.append((ts[gg[0]], fin, ' '.join(ps[j] for j in gg), quien))
@@ -208,10 +218,11 @@ def subtitulo(im, t):
     for a, e, txt, quien in GRUPOS:
         if a <= t < e:
             al = min(b.ph(t, a, a + 0.08), 1 - b.ph(t, e - 0.05, e))
-            fotos = _hay_fotos(t); f = F_SUB(84 if fotos else 104)
+            fotos = _hay_fotos(t); tam = 84 if fotos else 104; f = F_SUB(tam)
+            while ImageDraw.Draw(Image.new('L', (1, 1))).textlength(txt, font=f) > 980: tam -= 4; f = F_SUB(tam)
             yc = 1530 if fotos else 1170                 # centro del texto: en el pecho; bajo la tarjeta si hay fotos
             capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); sh = Image.new('L', (W, H), 0)
-            col = BLANCO
+            col = AZUL if quien == 'D' else BLANCO      # el doctor, en azul Novalis
             ImageDraw.Draw(capa).text((W // 2, yc), txt, font=f, fill=col, anchor='mm')
             # sombra como el ejemplo: halo oscuro amplio y suave + sombra corta debajo para que la letra se despegue
             ImageDraw.Draw(sh).text((W // 2, yc + 5), txt, font=f, fill=255, anchor='mm')
