@@ -46,7 +46,7 @@ _CJ = os.path.join(SRC, 'corte.json')
 _C = json.load(open(_CJ)) if os.path.exists(_CJ) else {'tramos': [], 'subs': []}
 TRAMOS = [tuple(x) for x in _C['tramos']]
 SUBS = [tuple(x) for x in _C['subs']]
-CART_DUR = 2.5
+CART_DUR = 5.6     # final de marca «Esencia» (final_novalis_esencia.py)
 ZOOM = (1.0, 1.035)      # zoom alterno suave en los cortes (más zoom = más pérdida de nitidez: el original es 720p)
 
 def _palabras(): return json.load(open(os.path.join(SRC, 'palabras.json')))
@@ -258,10 +258,15 @@ def video(t):
     im = im.crop((x0, y0, x0 + W, y0 + H)).filter(ImageFilter.UnsharpMask(radius=1.6, percent=50, threshold=2))  # recupera el detalle perdido al ampliar 720p→1080p
     return im.convert('RGBA')
 
+FIN_DIR = os.path.join(RAIZ, 'videos/final/fr')        # fotogramas del final «Esencia»
+def final_marca(t):
+    i = min(int(round((t - T_CART) * FPS)), len(os.listdir(FIN_DIR)) - 1)
+    return Image.open(os.path.join(FIN_DIR, 'f%03d.png' % i)).convert('RGB')
+
 def frame(t):
     if t >= T_CART:
-        im = cartela(t)
-        if t < T_CART + 0.2: im = Image.blend(frame(T_CART - 1 / FPS), im, b.ph(t, T_CART, T_CART + 0.2))
+        im = final_marca(t)
+        if t < T_CART + 0.25: im = Image.blend(frame(T_CART - 1 / FPS), im, b.ph(t, T_CART, T_CART + 0.25))
         return im
     im = video(t)
     if t < INI[2]:                                    # gancho: hasta que llega la tablet
@@ -288,20 +293,30 @@ def main():
     if args and args[0] == '--rango':
         for i in range(int(args[1]), int(args[2])): frame(i / FPS).save(os.path.join(SAL, 'fr', f'f{i:05d}.png'), compress_level=1)
         return
+    if not os.path.isdir(FIN_DIR) or len(os.listdir(FIN_DIR)) < int(round(CART_DUR * FPS)):
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'final_novalis_esencia.py')], check=True)
+    # audio: testimonio + sonido del final de marca a partir de T_CART
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import sonido_final
+    from scipy.io import wavfile
+    sr, a = wavfile.read(os.path.join(SAL, 'audio.wav')); a = a.astype(np.float32) / 32768
+    n = int(round(END * sr)); a = np.vstack([a[:int(round(T_CART * sr))], np.zeros((max(0, n - int(round(T_CART * sr))), 2), np.float32)])[:n]
+    fm = sonido_final.mezcla(CART_DUR).astype(np.float32); i0 = int(round(T_CART * sr)); m = min(len(fm), n - i0)
+    a[i0:i0 + m] += fm[:m]
+    wavfile.write(os.path.join(SAL, 'audio_final.wav'), sr, (np.clip(a, -1, 1) * 32767).astype(np.int16))
     fr = os.path.join(SAL, 'fr'); os.makedirs(fr, exist_ok=True)
     for f_ in os.listdir(fr): os.remove(os.path.join(fr, f_))
     N = int(round(END * FPS)); k = 4; paso = (N + k - 1) // k
     ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * paso), str(min(N, (i + 1) * paso))]) for i in range(k)]
     for p in ps: p.wait()
     out = os.path.join(SAL, NOMBRE + '.mp4'); tmp = out + '.tmp.mp4'
-    # dos pasadas a 2700 + 160 kb/s: ~19,2 MB para 53,5 s (límite de 20 MB)
+    # dos pasadas a 2500 + 160 kb/s: ~18,8 MB para 56,6 s (límite de 20 MB)
     base = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
     vid = ['-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
-           '-c:v', 'libx264', '-preset', 'veryslow', '-b:v', '2700k', '-maxrate', '5000k', '-bufsize', '5000k',
+           '-c:v', 'libx264', '-preset', 'veryslow', '-b:v', '2500k', '-maxrate', '5000k', '-bufsize', '5000k',
            '-profile:v', 'high', '-level', '4.1', '-passlogfile', os.path.join(SAL, 'pase'),
            '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
     subprocess.run(base + vid + ['-pass', '1', '-an', '-f', 'mp4', os.devnull], check=True)
-    subprocess.run(base + ['-i', os.path.join(SAL, 'audio.wav')] + vid + ['-pass', '2', '-c:a', 'aac', '-b:a', '160k',
+    subprocess.run(base + ['-i', os.path.join(SAL, 'audio_final.wav')] + vid + ['-pass', '2', '-c:a', 'aac', '-b:a', '160k',
                    '-ar', '48000', '-shortest', tmp], check=True)
     for f_ in os.listdir(SAL):
         if f_.startswith('pase'): os.remove(os.path.join(SAL, f_))
