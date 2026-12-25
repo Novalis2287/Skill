@@ -1,7 +1,7 @@
 """Final de marca Novalis «Esencia» (5,6 s, 1080x1920, 30 fps, sin sonido).
 Corchetes del logo juntos desde la cámara -> se abren con una rendija de luz cian -> ODONTOLOGÍA / EXCELENCIA /
-CERCANÍA (Jost, tracking que se cierra) -> NOVALIS en 3D con brillo cian -> CLÍNICA DENTAL, pin, BARGAS · TOLEDO y
-teléfono. Desenfoque de movimiento real (5 subfotogramas) y push-in de cámara del 3,5 %.
+CERCANÍA (Jost, tracking que se cierra) -> NOVALIS en 3D con brillo cian -> CLÍNICA DENTAL, pin y BARGAS · TOLEDO.
+Sonido sintetizado sincronizado (sonido_final.py). Desenfoque de movimiento real (5 subfotogramas) y push-in de cámara del 3,5 %.
 Uso: python3 final_novalis_esencia.py           -> videos/final/final-novalis-esencia.mp4
      python3 final_novalis_esencia.py --ver T..  -> fotogramas sueltos en videos/final/prev/
 """
@@ -272,15 +272,7 @@ def frame_d(t):
     bt=texto_tracking('BARGAS · TOLEDO',J(46,'Light'),14)
     tot=pin.width+22+bt.width-40; x0=W/2-tot/2; yl=yb+150
     sube(pin,x0,yl-pin.height/2,4.35); sube(bt,x0+pin.width+22-20,yl-bt.height/2,4.45)
-    tel=texto_tracking('681 366 800',J(118,'Light'),10)
-    # cifras: cada una sube por su propia rendija, escalonadas
-    asc,_=J(118,'Light').getmetrics(); f=J(118,'Light'); d2=ImageDraw.Draw(Image.new('L',(1,1)))
-    ws=[d2.textlength(c,font=f) for c in '681 366 800']; xx=W/2-(sum(ws)+10*10)/2; yt=1400
-    for k,(c,w) in enumerate(zip('681 366 800',ws)):
-        if c!=' ':
-            g_=Image.new('RGBA',(int(w)+10,190),(0,0,0,0)); ImageDraw.Draw(g_).text((5,160),c,font=f,fill=(255,255,255,255),anchor='ls')
-            sube(g_,xx-5,yt,4.6+0.035*k,0.5,90)
-        xx+=w+10
+    # (sin teléfono: final limpio con marca, especialidad y ubicación)
     # push-in de cámara lento en todo el final
     z=1+0.035*eio(t/5.6)
     if z>1.0005:
@@ -309,6 +301,11 @@ if __name__ == '__main__':
         'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
         '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-profile:v', 'high', '-color_primaries', 'bt709',
         '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', tmp], check=True)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', tmp, '-c', 'copy', '-color_primaries', 'unknown', '-color_trc', 'unknown',
+    wav = O + 'final-esencia.wav'
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import sonido_final
+    from scipy.io import wavfile
+    wavfile.write(wav, sonido_final.SR, (sonido_final.mezcla(DUR) * 32767).astype(np.int16))
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', tmp, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
+        '-c:a', 'aac', '-b:a', '192k', '-shortest', '-color_primaries', 'unknown', '-color_trc', 'unknown',
         '-colorspace', 'unknown', '-movflags', '+faststart', out], check=True)   # sin átomo colr
     os.remove(tmp); print('listo', out)
