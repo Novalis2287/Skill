@@ -61,7 +61,10 @@ def cortes():
         res.append((max(a - 0.15, (prev + a) / 2), min(e + 0.25, (e + nxt) / 2)))
     return res
 
+COLA = 3.5           # s extra del último plano sin voz (Paz escucha, boca cerrada) para ver con calma el antes/después
 CORTES = cortes() if os.path.exists(os.path.join(SRC, 'palabras.json')) else []
+FIN_VOZ = CORTES[-1][1] if CORTES else 0             # fin de la voz en el original
+if CORTES: CORTES[-1] = (CORTES[-1][0], CORTES[-1][1] + COLA)
 INI = np.cumsum([0] + [o - i for i, o in CORTES]).tolist()        # inicio de cada tramo en el montaje
 T_CART = INI[-1] if INI else 0
 END = T_CART + CART_DUR
@@ -88,7 +91,8 @@ def preparar():
     # audio: tramos con fundidos de 30 ms, normalizado, y silencio en la cartela
     fl = []; n = len(CORTES)
     for k, (i, o) in enumerate(CORTES):
-        fl.append(f'[0:a]atrim={i:.3f}:{o:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st={o - i - 0.03:.3f}:d=0.03[s{k}]')
+        fo = (FIN_VOZ if k == n - 1 else o) - i - 0.03       # en la cola la voz se apaga y queda silencio
+        fl.append(f'[0:a]atrim={i:.3f}:{o:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st={fo:.3f}:d=0.03[s{k}]')
     fl.append(''.join(f'[s{k}]' for k in range(n)) + f'concat=n={n}:v=0:a=1,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad[o]')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, 'testimonio.mp4'), '-filter_complex', ';'.join(fl),
                     '-map', '[o]', '-t', f'{END:.3f}', '-ac', '2', '-ar', '48000', os.path.join(SAL, 'audio.wav')], check=True)
@@ -106,7 +110,7 @@ def _subs_montaje():
     for s in SUBS:
         a, e = s[0], s[1]
         for k, (i, o) in enumerate(CORTES):
-            if i - 0.01 <= a and e <= o + 0.01: res.append((o2t(k, a), o2t(k, e) + 0.15, s[2], s[3] if len(s) > 3 else 'P')); break
+            if i - 0.01 <= a and e <= min(o, FIN_VOZ if k == len(CORTES) - 1 else o) + 0.01: res.append((o2t(k, a), o2t(k, e) + 0.15, s[2], s[3] if len(s) > 3 else 'P')); break
     for j in range(len(res) - 1):                       # que no se solapen
         if res[j][1] > res[j + 1][0]: res[j] = (res[j][0], res[j + 1][0], res[j][2], res[j][3])
     return res
@@ -269,7 +273,7 @@ def _degradado_sup(im, al):
 
 def gancho(im, t):
     """TESTIMONIO · La reacción de Paz / al ver su antes: aparece por ranuras, el tracking se cierra."""
-    a1 = INI[2]; sal = 1 - b.ph(t, a1 - 0.3, a1)
+    a1 = 3.2; sal = 1 - b.ph(t, a1 - 0.35, a1)
     if t >= a1: return
     y = Y_TIT
     capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(capa)
@@ -352,15 +356,13 @@ def antes_despues(im, t):
     k = len(CORTES) - 1; a0 = INI[k] + 0.2
     if t < a0: return
     al = eo((t - a0) / 0.4)
-    if _OSC is None: _OSC = Image.new('RGBA', (W, H), TINTA + (255,))
-    im.alpha_composite(_alfa(_OSC.copy(), 0.35 * al))                 # el foco pasa a las fotos
-    lado = P_IZQ[2] - P_IZQ[0]; ts = a0 + 1.0; u = b.ph(t, ts, ts + 0.85)
-    tsm = a0 + 2.9; mz = b.ph(t, tsm, tsm + 0.45)                    # caras -> sonrisas
+    lado = P_IZQ[2] - P_IZQ[0]; ts = a0 + 1.0; u = b.ph(t, ts, ts + 0.9)
+    tsm = a0 + 4.6; mz = b.ph(t, tsm, tsm + 0.5)                    # caras -> sonrisas
     A_, D_ = _cuadro('antes_cara', lado, 1.12), _cuadro('despues_cara', lado, 1.12)
     if mz > 0: A_ = Image.blend(A_, _cuadro('antes_sonrisa', lado), mz); D_ = Image.blend(D_, _cuadro('despues_sonrisa', lado), mz)
     _panel(im, A_, P_IZQ, al, 'ANTES', False)
     x0, y0, x1, y1 = P_DER                                            # derecho: vidrio esmerilado hasta que la línea descubre el DESPUÉS
-    vid = im.crop(P_DER).filter(ImageFilter.GaussianBlur(22)); vid = Image.blend(vid, Image.new('RGBA', vid.size, (255, 255, 255, 255)), 0.12).convert('RGB')
+    vid = Image.new('RGB', (lado, lado), (246, 248, 250))           # tarjeta limpia hasta que la línea descubre el DESPUÉS
     xl = round(lado * u); comp = vid.copy()
     if xl > 0: comp.paste(D_.crop((0, 0, xl, lado)), (0, 0))
     _panel(im, comp, P_DER, al, 'DESPUÉS', True, la=b.ph(u, 0.5, 0.9))
@@ -379,13 +381,13 @@ def subtitulo(im, t):
             if quien == 'D':                                  # doctor: blanco sobre cápsula azul Novalis
                 f = J(54, 'Medium'); tw = d.textlength(txt, font=f); ph = 86; px = 34 * (0.85 + 0.15 * ein)
                 caja = [W / 2 - tw / 2 - px, Y_SUB - ph / 2 + dy, W / 2 + tw / 2 + px, Y_SUB + ph / 2 + dy]
-                sh = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle([caja[0], caja[1] + 8, caja[2], caja[3] + 8], ph // 2, fill=TINTA + (110,))
+                sh = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rectangle([caja[0], caja[1] + 8, caja[2], caja[3] + 8], fill=TINTA + (110,))
                 im.alpha_composite(_alfa(sh.filter(ImageFilter.GaussianBlur(14)), al))
-                d.rounded_rectangle(caja, ph // 2, fill=AZ_N + (240,)); d.text((W / 2, Y_SUB + 2 + dy), txt, font=f, fill=BLANCO, anchor='mm')
+                d.rectangle(caja, fill=AZ_N + (240,)); d.text((W / 2, Y_SUB + 2 + dy), txt, font=f, fill=BLANCO, anchor='mm')
                 if ein < 1: capa = capa.filter(ImageFilter.GaussianBlur(3 * (1 - ein)))
                 im.alpha_composite(_alfa(capa, al))
             else:
-                f = J(60, 'Medium'); d.text((W / 2, Y_SUB + dy), txt, font=f, fill=BLANCO, anchor='mm')
+                f = J(68, 'Medium'); d.text((W / 2, Y_SUB + dy), txt, font=f, fill=BLANCO, anchor='mm')
                 if ein < 1: capa = capa.filter(ImageFilter.GaussianBlur(3 * (1 - ein)))
                 _con_sombra(im, capa, 9, 0.75, 3, al)
             return
@@ -435,7 +437,8 @@ def sfx_testimonio(n):
     pon(sf.whoosh(0.45, 1800, 600, 0.5, 6), INI[5] - 0.35, 0.03)
     t2 = INI[len(CORTES) - 1] + 0.2; pon(sf.whoosh(0.5, 600, 2000, 0.55, 7), t2 - 0.1, 0.05)
     pon(sf.destello(1.0, 8), t2 + 0.95, 0.09); pon(sf.tono(830.61, 1.8, 0.3, 0.7), t2 + 1.85, 0.035)
-    pon(sf.whoosh(0.5, 700, 1500, 0.5, 9), t2 + 2.85, 0.03)
+    pon(sf.whoosh(0.5, 700, 1500, 0.5, 9), t2 + 4.55, 0.03)
+    tv = o2t(len(CORTES) - 1, FIN_VOZ); pon(sf.acorde([164.81, 246.94, 329.63, 415.30, 493.88], COLA + 0.6, 1.2, 1.2), tv - 0.2, 0.05)
     L = sf.reverb(L, 1.4, 0.25, 3); R = sf.reverb(R, 1.4, 0.25, 4)
     return np.stack([L, R], 1).astype(np.float32)
 
