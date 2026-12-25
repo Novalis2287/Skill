@@ -246,7 +246,9 @@ def J(s, v='Medium'):
     f = ImageFont.truetype(FU + 'Jost.ttf', s); f.set_variation_by_name(v); return f
 AZ_N = (5, 139, 192); CIAN = (168, 230, 255); TINTA = (8, 28, 48)
 Y_SUB = 960                       # centro de los subtítulos: bajo la cara, sobre el jersey oscuro (no sobre el cuello de rayas)
-CAJA = (120, 1060, W - 120, 1510)  # tarjeta de fotos, por debajo de los subtítulos
+Y_TIT = 1150                      # títulos sobre el jersey oscuro, cerca de la cara (se leen y están en el foco)
+CAJA_A = (210, 1035, W - 210, 1695)            # ANTES: foto cuadrada completa (las fotos son 1:1)
+P_IZQ, P_DER = (40, 1040, 527, 1527), (553, 1040, 1040, 1527)   # cierre: ANTES | DESPUÉS, dos cuadrados grandes
 def eo(x, n=3): x = min(max(x, 0), 1); return 1 - (1 - x) ** n
 def _tracking(d, xy, txt, f, fill, tr, anchor='mm'):
     ws = [d.textlength(c, font=f) for c in txt]; tot = sum(ws) + tr * (len(txt) - 1)
@@ -269,7 +271,7 @@ def gancho(im, t):
     """TESTIMONIO · La reacción de Paz / al ver su antes: aparece por ranuras, el tracking se cierra."""
     a1 = INI[2]; sal = 1 - b.ph(t, a1 - 0.3, a1)
     if t >= a1: return
-    _degradado_sup(im, min(b.ph(t, 0, 0.4), sal)); y = 140
+    y = Y_TIT
     capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(capa)
     e1 = eo((t - 0.15) / 0.6, 4); _tracking(d, (W / 2, y - 24), 'TESTIMONIO', J(28, 'Regular'), CIAN + (int(255 * e1),), 9 + 14 * (1 - e1))
     l = eo((t - 0.3) / 0.5); d.rectangle([W / 2 - 26 * l, y + 2, W / 2 + 26 * l, y + 4], fill=CIAN + (255,))
@@ -284,30 +286,39 @@ def gancho(im, t):
 def caso(im, t):
     k5 = 5; a0, a1 = INI[k5], o2t(k5, 80.6)
     if not (a0 <= t < a1): return
-    al = 1 - b.ph(t, a1 - 0.3, a1); _degradado_sup(im, min(b.ph(t, a0, a0 + 0.4), al))
-    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(capa); y = 150; f = J(32, 'Regular'); txt = 'CASO DE ALTA COMPLEJIDAD'
+    al = 1 - b.ph(t, a1 - 0.3, a1)
+    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(capa); y = Y_TIT + 20; f = J(32, 'Regular'); txt = 'CASO DE ALTA COMPLEJIDAD'
     tw = sum(d.textlength(c, font=f) for c in txt) + 8 * (len(txt) - 1)
     e = eo((t - a0 - 0.1) / 0.5, 3); d.ellipse([W / 2 - tw / 2 - 38, y - 8, W / 2 - tw / 2 - 22, y + 8], fill=CIAN + (int(255 * e),))
+    bx = [W / 2 - tw / 2 - 62, y - 36, W / 2 + tw / 2 + 44, y + 36]; ex = eo((t - a0) / 0.5, 3)
+    if ex > 0:                                           # cápsula de vidrio oscuro: se lee sobre la manga blanca o el jersey
+        cx_ = (bx[0] + bx[2]) / 2; hw = (bx[2] - bx[0]) / 2 * (0.6 + 0.4 * ex); bb = [round(cx_ - hw), bx[1], round(cx_ + hw), bx[3]]
+        fondo = im.crop(bb).filter(ImageFilter.GaussianBlur(18)); fondo = Image.blend(fondo, Image.new('RGBA', fondo.size, TINTA + (255,)), 0.55)
+        mk = Image.new('L', fondo.size, 0); ImageDraw.Draw(mk).rounded_rectangle([0, 0, fondo.width - 1, fondo.height - 1], 36, fill=int(255 * ex * al))
+        im.paste(fondo, (bb[0], bb[1]), mk)
+        ImageDraw.Draw(capa).rounded_rectangle(bb, 36, outline=(255, 255, 255, int(70 * ex)), width=2)
     _tracking(d, (W / 2 + 4, y), txt, f, BLANCO + (255,), 8)
     x = np.arange(W)[None, :]; ed = (W / 2 - tw / 2 - 40) + (tw + 80) * eo((t - a0 - 0.15) / 0.6, 2)   # máscara de izquierda a derecha
     m = np.clip((ed - x) / 60, 0, 1); m = np.repeat(m, H, 0)
     capa.putalpha(Image.fromarray((np.array(capa.getchannel('A'), float) * m).astype(np.uint8)))
     _con_sombra(im, capa, 10, 0.6, 3, al)
 
-def _tarjeta_ed(im, cont, al, etiquetas, R=26):
-    """Tarjeta fina: borde 2 px, sombra amplia, degradado inferior con etiquetas en mayúsculas espaciadas."""
-    x0, y0, x1, y1 = CAJA; w, h = x1 - x0, y1 - y0
+def _panel(im, cont, caja, al, etiqueta=None, acento=False, la=1.0, R=24, borde=True):
+    """Panel de foto: sombra amplia, borde fino, degradado inferior con la etiqueta en mayúsculas espaciadas."""
+    x0, y0, x1, y1 = caja; w, h = x1 - x0, y1 - y0
     capa = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     sh = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 18, x1, y1 + 18], R, fill=TINTA + (150,))
-    capa.alpha_composite(sh.filter(ImageFilter.GaussianBlur(28)))
-    c = cont.convert('RGBA'); g = np.zeros((h, w)); g[int(h * 0.72):] = (np.linspace(0, 1, h - int(h * 0.72)) ** 1.4)[:, None]
-    gl = Image.new('RGBA', (w, h), (0, 0, 0, 0)); gl.putalpha(Image.fromarray((g * 150).astype(np.uint8))); c.alpha_composite(gl)
+    capa.alpha_composite(sh.filter(ImageFilter.GaussianBlur(26)))
+    c = cont.convert('RGBA').resize((w, h), Image.LANCZOS) if cont.size != (w, h) else cont.convert('RGBA')
+    if etiqueta:
+        g = np.zeros((h, w)); g[int(h * 0.76):] = (np.linspace(0, 1, h - int(h * 0.76)) ** 1.4)[:, None]
+        gl = Image.new('RGBA', (w, h), (0, 0, 0, 0)); gl.putalpha(Image.fromarray((g * 140 * la).astype(np.uint8))); c.alpha_composite(gl)
     m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], R, fill=255); capa.paste(c, (x0, y0), m)
-    d = ImageDraw.Draw(capa); d.rounded_rectangle(CAJA, R, outline=(255, 255, 255, 200), width=2)
-    for cx, txt, acento, a_ in etiquetas:
-        if a_ <= 0: continue
-        _tracking(d, (cx, y1 - 42), txt, J(30, 'Regular'), BLANCO + (int(255 * a_),), 9)
-        if acento: d.rectangle([cx - 22, y1 - 20, cx + 22, y1 - 18], fill=CIAN + (int(255 * a_),))
+    d = ImageDraw.Draw(capa)
+    if borde: d.rounded_rectangle(caja, R, outline=(255, 255, 255, 210), width=2)
+    if etiqueta and la > 0:
+        _tracking(d, ((x0 + x1) / 2, y1 - 40), etiqueta, J(30, 'Regular'), BLANCO + (int(255 * la),), 9)
+        if acento: d.rectangle([(x0 + x1) / 2 - 22, y1 - 18, (x0 + x1) / 2 + 22, y1 - 16], fill=CIAN + (int(255 * la),))
     esc = 0.965 + 0.035 * al
     if esc < 1:
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -315,31 +326,49 @@ def _tarjeta_ed(im, cont, al, etiquetas, R=26):
         capa = capa.filter(ImageFilter.GaussianBlur(4 * (1 - al)))
     im.alpha_composite(_alfa(capa, al))
 
+def _cuadro(n, lado, zoom=1.0):
+    """Foto cuadrada completa (ligero zoom opcional al centro)."""
+    f = foto(n)
+    if 'sonrisa' in n:                                   # recorta las bandas blancas de las fotos intraorales
+        a = np.asarray(f.convert('L'), float); filas = np.where((a < 235).mean(1) > 0.5)[0]
+        f = f.crop((0, filas[0] + 4, f.width, filas[-1] - 4)); return _cubrir(f, lado, lado)
+    c = f.width / zoom; x0 = (f.width - c) / 2
+    return f.crop((round(x0), round(x0), round(x0 + c), round(x0 + c))).resize((lado, lado), Image.LANCZOS)
+
 def ventana_antes(im, t):
     k3, k5 = 2, 4
     a0, a1 = o2t(k3, 42.3), INI[k5 + 1]
     if not (a0 <= t < a1): return
-    al = min(eo((t - a0) / 0.4), 1 - b.ph(t, a1 - 0.3, a1))
-    w, h = CAJA[2] - CAJA[0], CAJA[3] - CAJA[1]
-    cara, son = _cubrir(foto('antes_cara'), w, h), _cubrir(foto('antes_sonrisa'), w, h)
-    tc = o2t(3, 62.0); mz = b.ph(t, tc, tc + 0.35)
-    _tarjeta_ed(im, Image.blend(cara, son, mz) if mz > 0 else cara, al, [(W / 2, 'ANTES', True, 1)])
+    al = min(eo((t - a0) / 0.4), 1 - b.ph(t, a1 - 0.3, a1)); lado = CAJA_A[2] - CAJA_A[0]
+    tc = o2t(3, 62.0); mz = b.ph(t, tc, tc + 0.35)        # cambia a la sonrisa en «a lavarme los dientes»
+    cara = _cuadro('antes_cara', lado, 1.08)
+    c = Image.blend(cara, _cuadro('antes_sonrisa', lado), mz) if mz > 0 else cara
+    _panel(im, c, CAJA_A, al, 'ANTES', True)
 
+_OSC = None
 def antes_despues(im, t):
-    """Cierre: ANTES a tarjeta completa; una línea cian la recorre y descubre el DESPUÉS."""
+    """Cierre: ANTES y DESPUÉS en dos cuadrados grandes. Una línea cian descubre el DESPUÉS; luego pasan a la sonrisa."""
+    global _OSC
     k = len(CORTES) - 1; a0 = INI[k] + 0.2
     if t < a0: return
-    al = eo((t - a0) / 0.4); w, h = CAJA[2] - CAJA[0], CAJA[3] - CAJA[1]
-    A_, D_ = _cubrir(foto('antes_cara'), w, h), _cubrir(foto('despues_cara'), w, h)
-    ts = a0 + 1.5; u = b.ph(t, ts, ts + 1.0)                  # barrido
-    xl = round(w * u); comp = A_.copy()
-    if xl > 0: comp.paste(D_.crop((0, 0, xl, h)), (0, 0))
-    _tarjeta_ed(im, comp, al, [(W / 2, 'ANTES', False, 1 - b.ph(u, 0.35, 0.6)), (W / 2, 'DESPUÉS', True, b.ph(u, 0.45, 0.75))])
-    if 0 < u < 1:                                           # la línea de luz
-        x = CAJA[0] + xl; ln = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dl = ImageDraw.Draw(ln)
-        dl.rectangle([x - 6, CAJA[1], x + 6, CAJA[3]], fill=CIAN + (120,)); g = ln.filter(ImageFilter.GaussianBlur(10))
-        ImageDraw.Draw(g).rectangle([x - 1, CAJA[1] + 2, x + 1, CAJA[3] - 2], fill=(235, 250, 255, 255))
-        m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle(CAJA, 26, fill=255)
+    al = eo((t - a0) / 0.4)
+    if _OSC is None: _OSC = Image.new('RGBA', (W, H), TINTA + (255,))
+    im.alpha_composite(_alfa(_OSC.copy(), 0.35 * al))                 # el foco pasa a las fotos
+    lado = P_IZQ[2] - P_IZQ[0]; ts = a0 + 1.0; u = b.ph(t, ts, ts + 0.85)
+    tsm = a0 + 2.9; mz = b.ph(t, tsm, tsm + 0.45)                    # caras -> sonrisas
+    A_, D_ = _cuadro('antes_cara', lado, 1.12), _cuadro('despues_cara', lado, 1.12)
+    if mz > 0: A_ = Image.blend(A_, _cuadro('antes_sonrisa', lado), mz); D_ = Image.blend(D_, _cuadro('despues_sonrisa', lado), mz)
+    _panel(im, A_, P_IZQ, al, 'ANTES', False)
+    x0, y0, x1, y1 = P_DER                                            # derecho: vidrio esmerilado hasta que la línea descubre el DESPUÉS
+    vid = im.crop(P_DER).filter(ImageFilter.GaussianBlur(22)); vid = Image.blend(vid, Image.new('RGBA', vid.size, (255, 255, 255, 255)), 0.12).convert('RGB')
+    xl = round(lado * u); comp = vid.copy()
+    if xl > 0: comp.paste(D_.crop((0, 0, xl, lado)), (0, 0))
+    _panel(im, comp, P_DER, al, 'DESPUÉS', True, la=b.ph(u, 0.5, 0.9))
+    if 0 < u < 1:                                                      # la línea de luz
+        x = x0 + xl; ln = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(ln).rectangle([x - 6, y0, x + 6, y1], fill=CIAN + (120,)); g = ln.filter(ImageFilter.GaussianBlur(10))
+        ImageDraw.Draw(g).rectangle([x - 1, y0 + 2, x + 1, y1 - 2], fill=(235, 250, 255, 255))
+        m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle(P_DER, 24, fill=255)
         g.putalpha(ImageChops.multiply(g.getchannel('A'), m)); im.alpha_composite(g)
 
 def subtitulo(im, t):
@@ -405,7 +434,8 @@ def sfx_testimonio(n):
     t1 = o2t(2, 42.3); pon(sf.whoosh(0.5, 600, 2000, 0.55, 5), t1 - 0.1, 0.05); pon(sf.tono(587.33, 1.3, 0.25, 0.5), t1 + 0.05, 0.03)
     pon(sf.whoosh(0.45, 1800, 600, 0.5, 6), INI[5] - 0.35, 0.03)
     t2 = INI[len(CORTES) - 1] + 0.2; pon(sf.whoosh(0.5, 600, 2000, 0.55, 7), t2 - 0.1, 0.05)
-    pon(sf.destello(1.1, 8), t2 + 1.45, 0.09); pon(sf.tono(830.61, 1.8, 0.3, 0.7), t2 + 2.45, 0.035)
+    pon(sf.destello(1.0, 8), t2 + 0.95, 0.09); pon(sf.tono(830.61, 1.8, 0.3, 0.7), t2 + 1.85, 0.035)
+    pon(sf.whoosh(0.5, 700, 1500, 0.5, 9), t2 + 2.85, 0.03)
     L = sf.reverb(L, 1.4, 0.25, 3); R = sf.reverb(R, 1.4, 0.25, 4)
     return np.stack([L, R], 1).astype(np.float32)
 
