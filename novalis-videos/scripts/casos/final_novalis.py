@@ -1,7 +1,7 @@
-"""Final de marca Novalis (3 s, 1080x1920, 30 fps, sin sonido).
+"""Final de marca Novalis (4,5 s, 1080x1920, 30 fps, sin sonido).
 Los corchetes del logo llegan desde la cámara y se estabilizan; NOVALIS llega en 3D letra a letra;
-CLÍNICA DENTAL con máscara, pin 3D con «Bargas – Toledo» y teléfono. Fondo: degradado de las cartelas.
-Uso: python3 final_novalis.py            -> videos/final/final-novalis-3s.mp4
+CLÍNICA DENTAL con máscara, pin 3D con «Bargas – Toledo» y teléfono en 3D. Fondo: degradado de las cartelas.
+Uso: python3 final_novalis.py            -> videos/final/final-novalis.mp4
      python3 final_novalis.py --ver T..   -> fotogramas sueltos en videos/final/prev/
 """
 import math, numpy as np
@@ -47,6 +47,17 @@ def pin_tex(s):
     d.ellipse([w/2-r*0.40,r-r*0.40,w/2+r*0.40,r+r*0.40],fill=0)
     im=im.resize((w//S,h//S),Image.LANCZOS); o=Image.new('RGBA',im.size,(255,255,255,0)); o.putalpha(im); return o
 PIN=pin_tex(112*K)
+def _cifras(txt='681 366 800',size=118,yc=1640,tr=4):
+    f=F('OpenSans.ttf',size*K,'Bold'); d=ImageDraw.Draw(Image.new('L',(1,1)))
+    ws=[d.textlength(ch,font=f)/K for ch in txt]; x=W/2-(sum(ws)+tr*(len(txt)-1))/2; out=[]
+    for ch,w in zip(txt,ws):
+        if ch!=' ':
+            bb=f.getbbox(ch,anchor='ls'); tex=Image.new('RGBA',(bb[2]-bb[0]+8*K,bb[3]-bb[1]+8*K),(255,255,255,0))
+            ImageDraw.Draw(tex).text((4*K-bb[0],4*K-bb[1]),ch,font=f,fill=(255,255,255,255),anchor='ls')
+            out.append((tex,x+(bb[0]/K+bb[2]/K)/2,yc+(bb[1]/K+bb[3]/K)/2))
+        x+=w+tr
+    return out
+CIFRAS=_cifras()
 # ---------- 3D: plano texturizado extruido (capas) con perspectiva
 def rot(p,ax,ay,az):
     x,y,z=p
@@ -68,7 +79,7 @@ def objeto3d(dst,tex,c,size,ang,dep,lado=(196,214,232),cara=None):
     # tex: textura; c=(x,y,z) centro; size=(w,h) en px de pantalla con z=0; dep: profundidad en px
     w,h=size
     def Q(dz): return [proj(tuple(a+b for a,b in zip(rot((u*w/2,v*h/2,dz),*ang),c))) for u,v in ((-1,-1),(1,-1),(1,1),(-1,1))]
-    n=int(dep/2.5)
+    n=int(dep/1.0)   # una capa por píxel de profundidad: canto continuo
     if n>0:
         al=tex.getchannel('A')
         for i in range(n,0,-1):
@@ -142,18 +153,22 @@ def frame(t):
         dc.text((tx,70),txt2,font=f2,fill=(255,255,255,255),anchor='lm')
         m=Image.new('L',(W,140),0); ImageDraw.Draw(m).rectangle([x0+pw+gap*0.5,0,W,140],fill=255)   # máscara: nace detrás del pin
         c.putalpha(ImageChops.multiply(c.getchannel('A'),m)); im.alpha_composite(c,(0,round(yc-70)))
-    # teléfono abajo
-    q2=eo((t-3.7)/0.5,3)
-    if q2>0:
-        f=F('OpenSans.ttf',112,'Bold'); c=Image.new('RGBA',(W,220),(0,0,0,0)); dc=ImageDraw.Draw(c)
-        dc.text((W/2,170+round(110*(1-q2))),'681 366 800',font=f,fill=(255,255,255,255),anchor='ms')
-        im.alpha_composite(c.crop((0,0,W,200)),(0,1500))
+    # teléfono abajo: cifras en 3D (cada una llega desde la cámara, escalonada, y conserva su volumen)
+    for j,(tex,dx_,dy_) in enumerate(CIFRAS):
+        q=(t-(3.55+0.035*j))/0.6
+        if q<=0: continue
+        p=eo(q,3); ov=1-p
+        pos=(dx_+(dx_-W/2)*0.2*ov,dy_+30*ov,-700*ov); ang=(0.25*ov,-0.35*ov,0)
+        dep=16+26*ov
+        sz=(tex.width/K,tex.height/K)
+        lay,sh=capa_objeto(lambda L_,tex=tex,pos=pos,sz=sz,ang=ang,dep=dep: objeto3d(L_,tex,pos,sz,ang,dep,lado=(150,190,226)),10*ov**1.5,p)
+        im.alpha_composite(sh); im.alpha_composite(lay)
     return im.convert('RGB')
-# final de 3 s: la animación completa se comprime a 2,4 s (×0,57) y se mantiene quieta 0,6 s
-VEL=4.2/2.4
-def frame3(t): return frame(min(t*VEL,4.6))
+# final de 4,5 s
+VEL=4.2/3.6   # animación en 3,6 s + 0,9 s quieto = 4,5 s
+def frame3(t): return frame(min(t*VEL,4.8))
 
-FPS, N = 30, 90
+FPS, N = 30, 135
 def _r(i): frame3(i / FPS).save(O + 'fr/f%03d.png' % i)
 if __name__ == '__main__':
     if '--ver' in sys.argv:
@@ -163,7 +178,7 @@ if __name__ == '__main__':
     from multiprocessing import Pool
     os.makedirs(O + 'fr', exist_ok=True)
     with Pool(os.cpu_count()) as p: p.map(_r, range(N))
-    tmp = O + 'tmp.mp4'; out = O + 'final-novalis-3s.mp4'
+    tmp = O + 'tmp.mp4'; out = O + 'final-novalis.mp4'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(FPS), '-i', O + 'fr/f%03d.png', '-vf',
         'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
         '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-profile:v', 'high', '-color_primaries', 'bt709',
