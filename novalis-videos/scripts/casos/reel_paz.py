@@ -238,6 +238,177 @@ _lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA')
 _lg = _lg.resize((120, round(120 * _lg.height / _lg.width)), Image.LANCZOS)
 LOGO_PEQ = Image.new('RGBA', _lg.size, AZUL + (0,)); LOGO_PEQ.putalpha(_lg.getchannel('A'))   # logo en el azul del ejemplo
 
+
+# ================================================================== estilo editorial (propuesta A)
+# Jost, líneas finas, acento cian, mucho aire. Subtítulos pequeños bajo la cara; el doctor en cápsula azul.
+from scipy import ndimage as _ndi
+def J(s, v='Medium'):
+    f = ImageFont.truetype(FU + 'Jost.ttf', s); f.set_variation_by_name(v); return f
+AZ_N = (5, 139, 192); CIAN = (168, 230, 255); TINTA = (8, 28, 48)
+Y_SUB = 960                       # centro de los subtítulos: bajo la cara, sobre el jersey oscuro (no sobre el cuello de rayas)
+CAJA = (120, 1060, W - 120, 1510)  # tarjeta de fotos, por debajo de los subtítulos
+def eo(x, n=3): x = min(max(x, 0), 1); return 1 - (1 - x) ** n
+def _tracking(d, xy, txt, f, fill, tr, anchor='mm'):
+    ws = [d.textlength(c, font=f) for c in txt]; tot = sum(ws) + tr * (len(txt) - 1)
+    x = xy[0] - tot / 2 if anchor[0] == 'm' else xy[0]
+    for c, w in zip(txt, ws): d.text((x, xy[1]), c, font=f, fill=fill, anchor='l' + anchor[1]); x += w + tr
+    return tot
+def _con_sombra(im, capa, blur=9, fuerza=0.7, dy=3, al=1.0):
+    s = Image.new('RGBA', (W, H), TINTA + (255,))
+    s.putalpha(capa.getchannel('A').filter(ImageFilter.GaussianBlur(blur)).point(lambda v: int(v * fuerza * al)))
+    im.alpha_composite(s, (0, dy)); im.alpha_composite(_alfa(capa, al))
+_TOP = None
+def _degradado_sup(im, al):
+    global _TOP
+    if _TOP is None:
+        a = np.zeros((H, W)); a[:460] = (np.linspace(1, 0, 460) ** 1.6)[:, None]
+        _TOP = Image.new('RGBA', (W, H), TINTA + (255,)); _TOP.putalpha(Image.fromarray((a * 255 * 0.42).astype(np.uint8)))
+    im.alpha_composite(_alfa(_TOP.copy(), al) if al < 1 else _TOP)
+
+def gancho(im, t):
+    """TESTIMONIO · La reacción de Paz / al ver su antes: aparece por ranuras, el tracking se cierra."""
+    a1 = INI[2]; sal = 1 - b.ph(t, a1 - 0.3, a1)
+    if t >= a1: return
+    _degradado_sup(im, min(b.ph(t, 0, 0.4), sal)); y = 140
+    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(capa)
+    e1 = eo((t - 0.15) / 0.6, 4); _tracking(d, (W / 2, y - 24), 'TESTIMONIO', J(28, 'Regular'), CIAN + (int(255 * e1),), 9 + 14 * (1 - e1))
+    l = eo((t - 0.3) / 0.5); d.rectangle([W / 2 - 26 * l, y + 2, W / 2 + 26 * l, y + 4], fill=CIAN + (255,))
+    for txt, yy, v, t0 in (('La reacción de Paz', y + 38, 'Medium', 0.35), ('al ver su antes', y + 102, 'Light', 0.5)):
+        e = eo((t - t0) / 0.6, 4)
+        if e <= 0: continue
+        c = Image.new('RGBA', (W, 120), (0, 0, 0, 0)); ImageDraw.Draw(c).text((W / 2, 60 + 40 * (1 - e)), txt, font=J(62, v), fill=BLANCO + (255,), anchor='mm')
+        m = Image.new('L', (W, 120), 0); ImageDraw.Draw(m).rectangle([0, 0, W, 92], fill=255)        # ranura
+        c.putalpha(ImageChops.multiply(c.getchannel('A'), m)); capa.alpha_composite(c, (0, round(yy - 60)))
+    _con_sombra(im, capa, 12, 0.55, 3, sal)
+
+def caso(im, t):
+    k5 = 5; a0, a1 = INI[k5], o2t(k5, 80.6)
+    if not (a0 <= t < a1): return
+    al = 1 - b.ph(t, a1 - 0.3, a1); _degradado_sup(im, min(b.ph(t, a0, a0 + 0.4), al))
+    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(capa); y = 150; f = J(32, 'Regular'); txt = 'CASO DE ALTA COMPLEJIDAD'
+    tw = sum(d.textlength(c, font=f) for c in txt) + 8 * (len(txt) - 1)
+    e = eo((t - a0 - 0.1) / 0.5, 3); d.ellipse([W / 2 - tw / 2 - 38, y - 8, W / 2 - tw / 2 - 22, y + 8], fill=CIAN + (int(255 * e),))
+    _tracking(d, (W / 2 + 4, y), txt, f, BLANCO + (255,), 8)
+    x = np.arange(W)[None, :]; ed = (W / 2 - tw / 2 - 40) + (tw + 80) * eo((t - a0 - 0.15) / 0.6, 2)   # máscara de izquierda a derecha
+    m = np.clip((ed - x) / 60, 0, 1); m = np.repeat(m, H, 0)
+    capa.putalpha(Image.fromarray((np.array(capa.getchannel('A'), float) * m).astype(np.uint8)))
+    _con_sombra(im, capa, 10, 0.6, 3, al)
+
+def _tarjeta_ed(im, cont, al, etiquetas, R=26):
+    """Tarjeta fina: borde 2 px, sombra amplia, degradado inferior con etiquetas en mayúsculas espaciadas."""
+    x0, y0, x1, y1 = CAJA; w, h = x1 - x0, y1 - y0
+    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    sh = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 18, x1, y1 + 18], R, fill=TINTA + (150,))
+    capa.alpha_composite(sh.filter(ImageFilter.GaussianBlur(28)))
+    c = cont.convert('RGBA'); g = np.zeros((h, w)); g[int(h * 0.72):] = (np.linspace(0, 1, h - int(h * 0.72)) ** 1.4)[:, None]
+    gl = Image.new('RGBA', (w, h), (0, 0, 0, 0)); gl.putalpha(Image.fromarray((g * 150).astype(np.uint8))); c.alpha_composite(gl)
+    m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], R, fill=255); capa.paste(c, (x0, y0), m)
+    d = ImageDraw.Draw(capa); d.rounded_rectangle(CAJA, R, outline=(255, 255, 255, 200), width=2)
+    for cx, txt, acento, a_ in etiquetas:
+        if a_ <= 0: continue
+        _tracking(d, (cx, y1 - 42), txt, J(30, 'Regular'), BLANCO + (int(255 * a_),), 9)
+        if acento: d.rectangle([cx - 22, y1 - 20, cx + 22, y1 - 18], fill=CIAN + (int(255 * a_),))
+    esc = 0.965 + 0.035 * al
+    if esc < 1:
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        capa = capa.transform((W, H), Image.AFFINE, (1 / esc, 0, cx - cx / esc, 0, 1 / esc, cy - cy / esc), Image.BICUBIC)
+        capa = capa.filter(ImageFilter.GaussianBlur(4 * (1 - al)))
+    im.alpha_composite(_alfa(capa, al))
+
+def ventana_antes(im, t):
+    k3, k5 = 2, 4
+    a0, a1 = o2t(k3, 42.3), INI[k5 + 1]
+    if not (a0 <= t < a1): return
+    al = min(eo((t - a0) / 0.4), 1 - b.ph(t, a1 - 0.3, a1))
+    w, h = CAJA[2] - CAJA[0], CAJA[3] - CAJA[1]
+    cara, son = _cubrir(foto('antes_cara'), w, h), _cubrir(foto('antes_sonrisa'), w, h)
+    tc = o2t(3, 62.0); mz = b.ph(t, tc, tc + 0.35)
+    _tarjeta_ed(im, Image.blend(cara, son, mz) if mz > 0 else cara, al, [(W / 2, 'ANTES', True, 1)])
+
+def antes_despues(im, t):
+    """Cierre: ANTES a tarjeta completa; una línea cian la recorre y descubre el DESPUÉS."""
+    k = len(CORTES) - 1; a0 = INI[k] + 0.2
+    if t < a0: return
+    al = eo((t - a0) / 0.4); w, h = CAJA[2] - CAJA[0], CAJA[3] - CAJA[1]
+    A_, D_ = _cubrir(foto('antes_cara'), w, h), _cubrir(foto('despues_cara'), w, h)
+    ts = a0 + 1.5; u = b.ph(t, ts, ts + 1.0)                  # barrido
+    xl = round(w * u); comp = A_.copy()
+    if xl > 0: comp.paste(D_.crop((0, 0, xl, h)), (0, 0))
+    _tarjeta_ed(im, comp, al, [(W / 2, 'ANTES', False, 1 - b.ph(u, 0.35, 0.6)), (W / 2, 'DESPUÉS', True, b.ph(u, 0.45, 0.75))])
+    if 0 < u < 1:                                           # la línea de luz
+        x = CAJA[0] + xl; ln = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dl = ImageDraw.Draw(ln)
+        dl.rectangle([x - 6, CAJA[1], x + 6, CAJA[3]], fill=CIAN + (120,)); g = ln.filter(ImageFilter.GaussianBlur(10))
+        ImageDraw.Draw(g).rectangle([x - 1, CAJA[1] + 2, x + 1, CAJA[3] - 2], fill=(235, 250, 255, 255))
+        m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).rounded_rectangle(CAJA, 26, fill=255)
+        g.putalpha(ImageChops.multiply(g.getchannel('A'), m)); im.alpha_composite(g)
+
+def subtitulo(im, t):
+    for a, e, txt, quien in GRUPOS:
+        if a <= t < e:
+            ein = eo((t - a) / 0.18, 3); al = min(ein, 1 - b.ph(t, e - 0.06, e)); dy = round(10 * (1 - ein))
+            capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(capa)
+            if quien == 'D':                                  # doctor: blanco sobre cápsula azul Novalis
+                f = J(54, 'Medium'); tw = d.textlength(txt, font=f); ph = 86; px = 34 * (0.85 + 0.15 * ein)
+                caja = [W / 2 - tw / 2 - px, Y_SUB - ph / 2 + dy, W / 2 + tw / 2 + px, Y_SUB + ph / 2 + dy]
+                sh = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle([caja[0], caja[1] + 8, caja[2], caja[3] + 8], ph // 2, fill=TINTA + (110,))
+                im.alpha_composite(_alfa(sh.filter(ImageFilter.GaussianBlur(14)), al))
+                d.rounded_rectangle(caja, ph // 2, fill=AZ_N + (240,)); d.text((W / 2, Y_SUB + 2 + dy), txt, font=f, fill=BLANCO, anchor='mm')
+                if ein < 1: capa = capa.filter(ImageFilter.GaussianBlur(3 * (1 - ein)))
+                im.alpha_composite(_alfa(capa, al))
+            else:
+                f = J(60, 'Medium'); d.text((W / 2, Y_SUB + dy), txt, font=f, fill=BLANCO, anchor='mm')
+                if ein < 1: capa = capa.filter(ImageFilter.GaussianBlur(3 * (1 - ein)))
+                _con_sombra(im, capa, 9, 0.75, 3, al)
+            return
+
+# logo: más contraste (azul profundo + sombra suave); cada 8 s las letras se borran y vuelven, los corchetes quedan
+_LA = np.array(Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA'))
+_lab, _ = _ndi.label(_LA[..., 3] > 40); _labd = _ndi.grey_dilation(_lab, size=5)
+_tam = {i: (_lab == i).sum() for i in range(1, _lab.max() + 1)}
+_bb = {i: _ndi.find_objects(_lab)[i - 1] for i in _tam}
+_corch = [i for i in _tam if _bb[i][1].start > 380 and (_bb[i][0].stop < 100 or _bb[i][0].start > 250)]
+def _pieza(ids, ancho=150, col=(4, 98, 150)):
+    a = _LA[..., 3] * np.isin(_labd, ids); im = Image.new('RGBA', (_LA.shape[1], _LA.shape[0]), col + (0,))
+    im.putalpha(Image.fromarray(a.astype(np.uint8))); return im.resize((ancho, round(ancho * im.height / im.width)), Image.LANCZOS)
+LOGO_CORCH = _pieza(_corch); LOGO_LETRAS = _pieza([i for i in _tam if i not in _corch])
+LOGO_POS = (46, 64)
+def logo(im, t):
+    u = (t - 8.0) % 8.0 if t >= 8.0 else 99
+    # borrado de derecha a izquierda (0–0,5 s), oculto hasta 1,3 s, vuelve de izquierda a derecha (1,3–1,9 s)
+    if u < 0.5: v = 1 - eo(u / 0.5, 2); sentido = -1
+    elif u < 1.3: v = 0; sentido = 1
+    elif u < 1.9: v = eo((u - 1.3) / 0.6, 3); sentido = 1
+    else: v = 1; sentido = 1
+    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); capa.alpha_composite(LOGO_CORCH, LOGO_POS)
+    if v > 0:
+        L_ = LOGO_LETRAS.copy()
+        if v < 1:
+            lw = L_.width; x = np.arange(L_.width)[None, :]; su = 26
+            ed = (-su + (lw + su) * v) if sentido > 0 else (lw + su - (lw + su) * (1 - v))
+            m = np.clip((ed - x) / su, 0, 1) if sentido > 0 else np.clip((ed - x) / su, 0, 1)
+            L_.putalpha(Image.fromarray((np.array(L_.getchannel('A'), float) * np.repeat(m, L_.height, 0)).astype(np.uint8)))
+        capa.alpha_composite(L_, LOGO_POS)
+    s = Image.new('RGBA', (W, H), TINTA + (255,)); s.putalpha(capa.getchannel('A').filter(ImageFilter.GaussianBlur(6)).point(lambda v_: int(v_ * 0.28)))
+    im.alpha_composite(s, (0, 2)); im.alpha_composite(capa)
+
+def sfx_testimonio(n):
+    """Efectos muy sutiles bajo la voz (sintetizados, sonido_final.py): entrada del título, etiqueta del caso,
+    tarjetas de fotos y barrido del antes al después. Nada en los subtítulos ni en el logo."""
+    import sonido_final as sf
+    L = np.zeros(n, np.float32); R = np.zeros(n, np.float32)
+    def pon(x, t0, g):
+        xl, xr = x if isinstance(x, tuple) else (x, x)
+        i = int(t0 * sf.SR); m = min(len(xl), n - i)
+        if m > 0: L[i:i + m] += xl[:m] * g; R[i:i + m] += xr[:m] * g
+    pon(sf.whoosh(0.8, 400, 1800, 0.6, 1), 0.05, 0.07); pon(sf.tono(493.88, 1.4, 0.25, 0.5), 0.4, 0.035)
+    pon(sf.tick(0.25, 2200, 4), INI[5] + 0.1, 0.03); pon(sf.tono(659.25, 1.2, 0.2, 0.45), INI[5] + 0.15, 0.03)
+    t1 = o2t(2, 42.3); pon(sf.whoosh(0.5, 600, 2000, 0.55, 5), t1 - 0.1, 0.05); pon(sf.tono(587.33, 1.3, 0.25, 0.5), t1 + 0.05, 0.03)
+    pon(sf.whoosh(0.45, 1800, 600, 0.5, 6), INI[5] - 0.35, 0.03)
+    t2 = INI[len(CORTES) - 1] + 0.2; pon(sf.whoosh(0.5, 600, 2000, 0.55, 7), t2 - 0.1, 0.05)
+    pon(sf.destello(1.1, 8), t2 + 1.45, 0.09); pon(sf.tono(830.61, 1.8, 0.3, 0.7), t2 + 2.45, 0.035)
+    L = sf.reverb(L, 1.4, 0.25, 3); R = sf.reverb(R, 1.4, 0.25, 4)
+    return np.stack([L, R], 1).astype(np.float32)
+
 def cartela(t):
     lt = t - T_CART; im = b.BG.copy(); d = ImageDraw.Draw(im, 'RGBA'); A = b.A
     la = b.ph(lt, 0.0, 0.5); lg = b.LOGO.copy(); lg.putalpha(lg.getchannel('A').point(lambda v: int(v * la)))
@@ -269,15 +440,9 @@ def frame(t):
         if t < T_CART + 0.25: im = Image.blend(frame(T_CART - 1 / FPS), im, b.ph(t, T_CART, T_CART + 0.25))
         return im
     im = video(t)
-    if t < INI[2]:                                    # gancho: hasta que llega la tablet
-        al = 1 - b.ph(t, INI[2] - 0.25, INI[2])
-        y = pastilla(im, W // 2 + 40, Y_ROT, 'LA REACCIÓN DE PAZ', 54, AZUL, BLANCO, alfa=al)
-        pastilla(im, W // 2 + 40, y + 10, 'AL VER SU ANTES', 54, BLANCO, AZUL, alfa=al)
-    k5 = 5
-    if INI[k5] <= t < o2t(k5, 80.6):                  # caso complejo
-        al = min(b.ph(t, INI[k5], INI[k5] + 0.3), 1 - b.ph(t, o2t(k5, 80.3), o2t(k5, 80.6)))
-        pastilla(im, W // 2 + 40, Y_ROT, 'CASO DE ALTA COMPLEJIDAD', 46, AZUL, BLANCO, alfa=al)   # arriba, sin tapar la cara
-    im.alpha_composite(LOGO_PEQ, (48, 70))
+    gancho(im, t)
+    caso(im, t)
+    logo(im, t)
     ventana_antes(im, t)
     antes_despues(im, t)
     subtitulo(im, t)
@@ -302,6 +467,7 @@ def main():
     n = int(round(END * sr)); a = np.vstack([a[:int(round(T_CART * sr))], np.zeros((max(0, n - int(round(T_CART * sr))), 2), np.float32)])[:n]
     fm = sonido_final.mezcla(CART_DUR).astype(np.float32); i0 = int(round(T_CART * sr)); m = min(len(fm), n - i0)
     a[i0:i0 + m] += fm[:m]
+    a += sfx_testimonio(len(a))
     wavfile.write(os.path.join(SAL, 'audio_final.wav'), sr, (np.clip(a, -1, 1) * 32767).astype(np.int16))
     fr = os.path.join(SAL, 'fr'); os.makedirs(fr, exist_ok=True)
     for f_ in os.listdir(fr): os.remove(os.path.join(fr, f_))
