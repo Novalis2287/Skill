@@ -103,6 +103,12 @@ plan, antes/después) o un vídeo explicativo con dibujos animados de líneas bl
 fondo azul, **no uses `render.py`**: sigue `references/estilo-casos-clinicos.md` y parte de
 los scripts de `scripts/casos/` (ejemplo explicativo completo: `explicativo_perdida_hueso.py`).
 
+## Testimonios de pacientes
+
+Para testimonios (reacción del paciente, opinión del tratamiento) usa el estilo validado
+«Testimonio editorial»: `references/estilo-testimonios.md`, con `scripts/casos/reel_paz.py` como
+implementación de referencia y el final de marca «Esencia» (`final_novalis_esencia.py`).
+
 ## Estilo visual
 
 - **Bento grid**: tarjetas en rejilla de 2 columnas con tamaños distintos (`punto`, `lista`,
