@@ -4,6 +4,7 @@ Dos propuestas, lentas y sin percusión, en un registro que no pisa la voz (se r
   A «Pulso»  — pad cálido + ostinato muy suave de corcheas (minimalista): sostiene la atención
                con un movimiento constante, sin crescendos.
   B «Piano»  — piano de fieltro con arpegio lento sobre un pad casi inaudible: íntimo, emocional.
+  A1 / A2   — la A con notas aisladas de piano clásico (A1: notas sueltas; A2: motivo pregunta-respuesta).
   C «Nocturno» — piano clásico de cola, 3/4 lento: bajo + acorde y una melodía sencilla y cantable.
   D «Preludio» — piano clásico de cola: arpegio continuo y sereno, un acorde por compás.
 
@@ -162,6 +163,30 @@ def preludio(dur):
     return _tocar(notas, dur)
 
 
+def gotas(dur, variante):
+    """Notas aisladas de piano clásico sobre la A (mismos acordes y tempo, 68 bpm).
+    A1: una nota suelta cada dos compases, notas del acorde en registro agudo, con eco de octava a veces.
+    A2: un motivo de 2–3 notas cada cuatro compases que vuelve con variaciones (pregunta-respuesta);
+        en la segunda mitad las notas aparecen algo más a menudo para sostener la atención."""
+    b = 60 / 68; cd = b * 8; notas = []; rng = np.random.default_rng(21)
+    nc = int(np.ceil(dur / cd))
+    for c in range(nc):
+        ac = ACORDES[c % 4]; t0 = c * cd
+        if variante == 'A1':
+            if c % 1 == 0 and t0 > 2:
+                m = [ac[4], ac[5], ac[3], ac[5]][c % 4] + 24; d = b * 3
+                notas.append((t0 + b * 2, m, 0.30, d))
+                if c % 2 == 1: notas.append((t0 + b * 5.5, m - 12, 0.20, d))
+        else:
+            seg = t0 > dur * 0.5
+            if c % 2 == 0 and t0 > 2:
+                mot = [(0, ac[5] + 12), (1, ac[4] + 12), (2.5, ac[3] + 12)] if (c // 2) % 2 == 0 else \
+                      [(0, ac[4] + 12), (1, ac[5] + 12), (2.5, ac[5] + 24 - 12)]
+                for bt, m in mot: notas.append((t0 + b * (1 + bt), m + 12, 0.27, b * 2.5))
+            elif seg: notas.append((t0 + b * 3, ac[5] + 24, 0.22, b * 3))
+    return _tocar(notas, dur)
+
+
 def musica(prop, dur):
     if prop in ('C', 'D'):                                 # piano clásico solo, sala con reverb larga
         L, R = nocturno(dur) if prop == 'C' else preludio(dur)
@@ -169,9 +194,12 @@ def musica(prop, dur):
         x = np.stack([_hp(L, 45), _hp(R, 45)], 1); t = np.arange(len(x)) / SR
         x *= np.minimum(np.minimum(t / 0.6, 1), np.minimum((dur - t) / 3.0, 1))[:, None]
         return (x / np.abs(x).max() * 0.5).astype(np.float32)
-    if prop == 'A':
+    if prop in ('A', 'A1', 'A2'):
         pL, pR = pad(dur, 60 / 68 * 8); oL, oR = pulso(dur)
         L = 0.55 * pL + 0.9 * oL; R = 0.55 * pR + 0.9 * oR
+        if prop != 'A':                                    # notas aisladas de piano clásico por encima
+            gL, gR = gotas(dur, prop); k = 0.42 * max(np.abs(L).max(), 1e-9) / max(np.abs(gL).max(), 1e-9)
+            L = L + k * gL; R = R + k * gR
     else:
         pL, pR = pad(dur, 60 / 60 * 8); aL, aR = arpegio(dur)
         L = 0.28 * pL + 1.0 * aL; R = 0.28 * pR + 1.0 * aR
