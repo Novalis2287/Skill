@@ -511,7 +511,7 @@ def main():
     # dos pasadas a 2500 + 160 kb/s: ~18,8 MB para 56,6 s (límite de 20 MB)
     base = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
     vid = ['-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
-           '-c:v', 'libx264', '-preset', 'veryslow', '-b:v', '2500k', '-maxrate', '5000k', '-bufsize', '5000k',
+           '-c:v', 'libx264', '-preset', 'veryslow', '-b:v', '2350k', '-maxrate', '5000k', '-bufsize', '5000k',
            '-profile:v', 'high', '-level', '4.1', '-passlogfile', os.path.join(SAL, 'pase'),
            '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
     subprocess.run(base + vid + ['-pass', '1', '-an', '-f', 'mp4', os.devnull], check=True)
