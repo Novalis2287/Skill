@@ -46,11 +46,13 @@ def main(caso, var):
     sal = os.path.join(RAIZ, 'videos', caso); src = os.path.join(sal, 'src')
     cfg = json.load(open(os.path.join(src, 'portada.json')))['miniatura']; v = cfg[var]
     fr_p = os.path.join(src, 'mini_fotograma.png'); mk_p = os.path.join(src, 'mini_mascara.png')
-    if not os.path.exists(fr_p):
+    if not cfg.get('foto') and not os.path.exists(fr_p):
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(cfg['segundo']), '-i', os.path.join(src, 'testimonio.mp4'),
                         '-frames:v', '1', '-vf', RGB, fr_p], check=True)
-    sr_p = os.path.join(src, 'mini_fotograma_sr.png')
-    if not os.path.exists(sr_p): superres(Image.open(fr_p).convert('RGB'), os.environ['MODELO_SR']).save(sr_p)
+    base = os.path.join(src, cfg['foto']) if cfg.get('foto') else fr_p          # foto elegida por el usuario o fotograma
+    sr_p = os.path.join(src, 'mini_sr_' + os.path.splitext(os.path.basename(base))[0] + '.png')
+    mk_p = os.path.join(src, 'mini_mascara_' + os.path.splitext(os.path.basename(base))[0] + '.png')
+    if not os.path.exists(sr_p): superres(Image.open(base).convert('RGB'), os.environ['MODELO_SR']).save(sr_p)
     foto = Image.open(sr_p).convert('RGB').resize((W, H), Image.LANCZOS)
     if not os.path.exists(mk_p):
         from rembg import remove, new_session
@@ -63,10 +65,11 @@ def main(caso, var):
     lienzo = Image.fromarray(rel).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(DESENFOQUE))
     lienzo = Image.blend(lienzo, Image.new('RGB', (W, H), (10, 24, 40)), 0.22)
     # paciente nítida y más cerca, con un halo de luz muy suave detrás para que se despegue del fondo
-    fw, fh = round(W * ESCALA), round(H * ESCALA)
+    esc = cfg.get('escala', ESCALA)                       # 1.0 = encuadre original de la foto, sin acercar
+    fw, fh = round(W * esc), round(H * esc)
     fg, mg = foto.resize((fw, fh), Image.LANCZOS), mask.resize((fw, fh), Image.LANCZOS)
     filas = np.where((np.array(mg)[:, fw // 2 - 250 * S: fw // 2 + 250 * S] > 128).any(1))[0]
-    x0, y0 = (W - fw) // 2 + X_DESP, CABEZA_Y - int(filas[0])
+    x0, y0 = ((W - fw) // 2 + X_DESP, CABEZA_Y - int(filas[0])) if esc != 1.0 else (0, 0)
     halo = Image.new('L', (W, H), 0); halo.paste(mg, (x0, y0)); halo = halo.filter(ImageFilter.GaussianBlur(60 * S)).point(lambda x: int(x * 0.35))
     lienzo.paste(Image.new('RGB', (W, H), (235, 245, 255)), (0, 0), halo)
     lienzo.paste(fg, (x0, y0), mg.filter(ImageFilter.GaussianBlur(1)))
@@ -87,6 +90,13 @@ def main(caso, var):
     y_fin = y + bx[3] - bx[1]
     som = som.filter(ImageFilter.MaxFilter(9 * S - 1)).filter(ImageFilter.GaussianBlur(22 * S))
     sh = Image.new('RGBA', (W, H), (0, 0, 0, 255)); sh.putalpha(som.point(lambda x: int(x * 0.85))); im.alpha_composite(sh); im.alpha_composite(capa)
+    if cfg.get('logo'):                                   # logo Novalis nítido arriba a la izquierda (como en el reel)
+        lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA'); lw = 150 * S
+        lg = lg.resize((lw, round(lw * lg.height / lg.width)), Image.LANCZOS)
+        a = np.array(lg); a[..., :3] = (4, 98, 150); lg = Image.fromarray(a)
+        sl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); sl.paste(lg, (46 * S, 66 * S))
+        sh = Image.new('RGBA', (W, H), (0, 0, 0, 255)); sh.putalpha(sl.getchannel('A').filter(ImageFilter.GaussianBlur(6 * S)).point(lambda x: int(x * 0.3)))
+        im.alpha_composite(sh, (0, 2 * S)); im.alpha_composite(sl)
     out = os.path.join(sal, f'testimonio-{caso}_miniatura-{var}.png')
     im = im.convert('RGB'); im.save(out.replace('.png', '-2160.png'))
     p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 285, 1080, 1635)).save(out.replace('.png', '-4x5.png'))
