@@ -1,0 +1,72 @@
+"""Miniatura de Instagram (1080×1920 + recorte 4:5) para testimonios, estilo de las portadas Novalis.
+
+La paciente recortada con birefnet-portrait, nítida y algo más cerca, sobre el fondo de la consulta sin ella
+(inpaint) y muy difuminado; frase en Archivo Black (blanco y naranja) con sombra difusa sobre la ropa, sin tapar
+la cara, y una línea pequeña debajo. Todo lo importante dentro del recorte central 4:5 (filas 285–1635).
+Textos y segundo del fotograma en src/portada.json → "miniatura" (fuera del repositorio: palabras de la paciente).
+
+Uso (desde novalis-videos/):  python3 scripts/casos/miniatura_testimonio.py paz A
+"""
+import os, sys, json, subprocess
+import numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+W, H = 1080, 1920
+COL = {'blanco': (255, 255, 255), 'naranja': (247, 196, 48)}
+FT = lambda s: ImageFont.truetype(os.path.join(RAIZ, 'assets/fuentes/ArchivoBlack-Regular.woff'), s)
+def FJ(s, v='Medium'):
+    f = ImageFont.truetype(os.path.join(RAIZ, 'assets/fuentes/Jost.ttf'), s); f.set_variation_by_name(v); return f
+RGB = ('scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp:in_color_matrix=bt709:in_range=tv:'
+       'out_color_matrix=bt709:out_range=pc,format=rgb24')
+ESCALA, CABEZA_Y, X_DESP, DESENFOQUE, Y_TIT = 1.22, 300, -60, 18, 1160
+
+def main(caso, var):
+    sal = os.path.join(RAIZ, 'videos', caso); src = os.path.join(sal, 'src')
+    cfg = json.load(open(os.path.join(src, 'portada.json')))['miniatura']; v = cfg[var]
+    fr_p = os.path.join(src, 'mini_fotograma.png'); mk_p = os.path.join(src, 'mini_mascara.png')
+    if not os.path.exists(fr_p):
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(cfg['segundo']), '-i', os.path.join(src, 'testimonio.mp4'),
+                        '-frames:v', '1', '-vf', RGB, fr_p], check=True)
+    foto = Image.open(fr_p).convert('RGB')
+    if not os.path.exists(mk_p):
+        from rembg import remove, new_session
+        remove(foto, session=new_session('birefnet-portrait'), only_mask=True).save(mk_p)
+    mask = Image.open(mk_p).convert('L')
+    # fondo: la consulta sin la paciente, muy difuminada y un poco más oscura
+    pq = (W // 4, H // 4)
+    hueco = np.array(mask.resize(pq).point(lambda x: 255 if x > 20 else 0).filter(ImageFilter.MaxFilter(15)))
+    rel = cv2.inpaint(np.array(foto.resize(pq, Image.LANCZOS)), hueco, 9, cv2.INPAINT_TELEA)
+    lienzo = Image.fromarray(rel).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(DESENFOQUE))
+    lienzo = Image.blend(lienzo, Image.new('RGB', (W, H), (10, 24, 40)), 0.22)
+    # paciente nítida y más cerca, con un halo de luz muy suave detrás para que se despegue del fondo
+    fw, fh = round(W * ESCALA), round(H * ESCALA)
+    fg, mg = foto.resize((fw, fh), Image.LANCZOS), mask.resize((fw, fh), Image.LANCZOS)
+    filas = np.where((np.array(mg)[:, fw // 2 - 250: fw // 2 + 250] > 128).any(1))[0]
+    x0, y0 = (W - fw) // 2 + X_DESP, CABEZA_Y - int(filas[0])
+    halo = Image.new('L', (W, H), 0); halo.paste(mg, (x0, y0)); halo = halo.filter(ImageFilter.GaussianBlur(60)).point(lambda x: int(x * 0.35))
+    lienzo.paste(Image.new('RGB', (W, H), (235, 245, 255)), (0, 0), halo)
+    lienzo.paste(fg, (x0, y0), mg.filter(ImageFilter.GaussianBlur(1)))
+    im = lienzo.convert('RGBA')
+    # degradado oscuro abajo para la frase
+    g = Image.linear_gradient('L').resize((W, H)).point(lambda x: int(190 * max(0, (x - 120) / 135) ** 1.2))
+    neg = Image.new('RGBA', (W, H), (6, 14, 26, 255)); neg.putalpha(g); im.alpha_composite(neg)
+    # frase
+    capa = Image.new('RGBA', (W, H), (0, 0, 0, 0)); som = Image.new('L', (W, H), 0)
+    d, ds = ImageDraw.Draw(capa), ImageDraw.Draw(som); y = Y_TIT
+    for txt, col, alto in v['lineas']:
+        f = FT(alto); bx = d.textbbox((0, 0), txt, font=f)
+        while bx[2] - bx[0] > W - 90: alto -= 2; f = FT(alto); bx = d.textbbox((0, 0), txt, font=f)
+        x = (W - (bx[2] - bx[0])) // 2 - bx[0]
+        d.text((x, y - bx[1]), txt, font=f, fill=COL[col]); ds.text((x, y - bx[1]), txt, font=f, fill=255); y += bx[3] - bx[1] + 24
+    sub, col = v['sub']; f = FJ(40, 'Medium'); bx = d.textbbox((0, 0), sub, font=f); y += 18
+    d.text(((W - (bx[2] - bx[0])) // 2 - bx[0], y - bx[1]), sub, font=f, fill=COL[col]); ds.text(((W - (bx[2] - bx[0])) // 2 - bx[0], y - bx[1]), sub, font=f, fill=255)
+    y_fin = y + bx[3] - bx[1]
+    som = som.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(22))
+    sh = Image.new('RGBA', (W, H), (0, 0, 0, 255)); sh.putalpha(som.point(lambda x: int(x * 0.85))); im.alpha_composite(sh); im.alpha_composite(capa)
+    out = os.path.join(sal, f'testimonio-{caso}_miniatura-{var}.png')
+    im = im.convert('RGB'); im.save(out); im.crop((0, 285, W, 1635)).save(out.replace('.png', '-4x5.png'))
+    print(out, '· frase hasta y =', y_fin)
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'A')
