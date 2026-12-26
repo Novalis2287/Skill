@@ -29,31 +29,35 @@ y nada que tape la cara. Implementación de referencia: `scripts/casos/reel_paz.
 | Logo | `logo-azul.png` 150 px en `(46,64)`, azul profundo `(4,98,150)` con sombra suave |
 
 ## Elementos
+- **Frase inicial (gancho):** la primera frase del paciente con impacto: Jost SemiBold 86, palabra a
+  palabra (cada una sube y pasa de desenfocada a nítida, 0,09 s de desfase), la palabra clave en cian,
+  sombra más marcada.
 - **Subtítulos (paciente):** Jost Medium 68, blancos, sombra suave (blur 9, 75 %). Centrados en
-  **y = 960**: justo bajo la cara, sobre la ropa oscura (no sobre el cuello ni la cara). Grupos de
+  **y = 1010**: bajo la cara y por debajo del cuello de la camisa, sobre la ropa oscura. Grupos de
   2–3 palabras. Entrada: suben 10 px y pasan de desenfocado a nítido en 0,18 s.
 - **Subtítulos (doctor):** Jost Medium 54, **blancos sobre rectángulo azul Novalis sin esquinas
   redondeadas** (alto 86, sombra suave debajo), misma altura que los del paciente.
-- **Título del gancho** (solo los primeros **3,2 s**), en y ≈ 1150, sobre la ropa y cerca de la
-  cara (nunca arriba sobre la pared clara): etiqueta `TESTIMONIO` (Jost Regular 28, tracking 9,
-  cian) + línea cian de 52 px + título en dos líneas (Medium 62 / Light 62). Entra por ranuras con
-  el tracking cerrándose.
+- **Título** (solo los primeros **3,2 s**), en y ≈ 1165, bajo la frase inicial (nunca arriba sobre la
+  pared clara): solo el título, p. ej. «La reacción de Paz» (Jost Medium 70), con una línea cian
+  corta encima. Sin etiqueta «TESTIMONIO». Entra por ranura con el tracking cerrándose.
 - **Etiqueta de caso** (p. ej. `CASO DE ALTA COMPLEJIDAD`): Jost Regular 32, tracking 8, punto
   cian delante, dentro de una cápsula de vidrio oscuro (fondo difuminado + tinta 55 %, borde
   blanco 2 px al 27 %); revelado con máscara de izquierda a derecha.
 - **Logo:** fijo arriba a la izquierda. Desde el segundo 8, **cada 8 s** las letras NOVALIS se
   borran (derecha→izquierda, 0,5 s), quedan solo los corchetes 0,8 s y vuelven (0,6 s).
 - **Foto del antes durante la charla:** cuadrado grande con el **rostro completo** (las fotos son
-  1:1; nunca recortarlas en apaisado), caja `(210,1035,870,1695)`, radio 24, borde blanco 2 px,
+  1:1; nunca recortarlas en apaisado), caja `(210,1095,870,1755)`, radio 24, borde blanco 2 px,
   sombra amplia, etiqueta `ANTES` abajo dentro (Jost Regular 30, tracking 9) con subrayado cian.
   Puede fundir a la foto de la sonrisa cuando el paciente hable de los dientes.
-- **Cierre antes | después:** dos cuadrados grandes `(40,1040,527,1527)` y `(553,1040,1040,1527)`.
+- **Cierre antes | después:** solo los **dos rostros completos**, en dos cuadrados grandes
+  `(40,1100,527,1587)` y `(553,1100,1040,1587)`.
   El vídeo de fondo **no se oscurece ni se desenfoca**. Sale el ANTES; el panel derecho es una
-  tarjeta blanca limpia que una **línea de luz cian** recorre descubriendo el DESPUÉS (0,9 s). Las
-  caras se ven ~4,5 s y luego ambas funden a las sonrisas (~3 s más). Las fotos intraorales se
-  recortan sin bandas blancas.
-- **Cola:** alargar el último plano ~3,5 s con el paciente en silencio (boca cerrada, sin voz,
+  tarjeta blanca limpia que una **línea de luz cian** recorre descubriendo el DESPUÉS (0,9 s). Sin
+  fotos intraorales en el cierre: escena limpia.
+- **Cola:** alargar el último plano ~2,5 s con el paciente en silencio (boca cerrada, sin voz,
   sin subtítulos) para que se vea bien el antes/después.
+- **Terminar con una sonrisa:** tras el antes/después, un plano corto (~1,4 s) del paciente sonriendo
+  en silencio (buscarlo en las pausas del original), y después el final de marca.
 - **Final de marca «Esencia»** (5,6 s) tras un fundido de 0,25 s.
 
 ## Sonido
