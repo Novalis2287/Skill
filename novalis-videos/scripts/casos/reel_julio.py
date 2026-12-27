@@ -15,6 +15,7 @@ en silencio mirando la tablet · sonrisa final · final de marca «Esencia».
 Uso (desde novalis-videos/):
   python3 scripts/casos/reel_julio.py --preparar     # tramos del vídeo, fotos y audio montado
   python3 scripts/casos/reel_julio.py --superres modelo.onnx   # ampliación IA de los fotogramas (~2 h, reanudable)
+  python3 scripts/casos/reel_julio.py --cara modelo.onnx yunet.onnx   # mejora IA solo del rostro (~40 min, reanudable)
   python3 scripts/casos/reel_julio.py --ver 1 6 20   # fotogramas de prueba (tiempo del montaje)
   python3 scripts/casos/reel_julio.py                # render + mp4 + srt
 """
@@ -526,6 +527,37 @@ def superres(modelo, mezcla=0.8):
             Image.blend(fr.resize((W, H), Image.LANCZOS), sr, mezcla).save(dst + '.tmp.png', compress_level=1); os.replace(dst + '.tmp.png', dst)
         print('tramo', k, 'listo', flush=True)
 
+def superres_cara(modelo, detector, mezcla=0.85, marco=1.6):
+    """Mejora solo el rostro: Real-ESRGAN general x4v3 (ONNX, BSD-3) sobre un recorte que sigue la cara (YuNet, suavizado
+    por tramo), mezclado al 85 % con bordes difuminados sobre el fotograma ampliado con Lanczos. El resto, intacto.
+    Reanudable: salta los fotogramas que ya existen en src/seg_sr/."""
+    import cv2, onnxruntime as ort
+    from scipy.ndimage import uniform_filter1d
+    ses = ort.InferenceSession(modelo); nom = ses.get_inputs()[0].name
+    for k in range(len(CORTES)):
+        d, o = os.path.join(SEG_DIR, '%02d' % k), os.path.join(SR_DIR, '%02d' % k); os.makedirs(o, exist_ok=True)
+        fs = sorted(os.listdir(d)); im0 = cv2.imread(os.path.join(d, fs[0])); h, w = im0.shape[:2]
+        det = cv2.FaceDetectorYN_create(detector, '', (w, h), 0.6); cajas = []
+        for f_ in fs:
+            _, r = det.detect(cv2.imread(os.path.join(d, f_)))
+            cajas.append(r[0][:4] if r is not None else (cajas[-1] if cajas else (w * 0.3, h * 0.1, w * 0.4, h * 0.25)))
+        c = np.array(cajas, float); cx = uniform_filter1d(c[:, 0] + c[:, 2] / 2, 9, mode='nearest')
+        cy = uniform_filter1d(c[:, 1] + c[:, 3] / 2, 9, mode='nearest'); lado = np.percentile(np.maximum(c[:, 2], c[:, 3]), 90) * marco
+        e = 36; m = np.zeros((int(lado * 2.3), int(lado * 2)), np.float32)
+        for j, f_ in enumerate(fs):
+            dst = os.path.join(o, f_)
+            if os.path.exists(dst): continue
+            src = cv2.imread(os.path.join(d, f_)); up = cv2.resize(src, (W, H), interpolation=cv2.INTER_LANCZOS4)
+            x0, y0 = int(max(0, cx[j] - lado / 2)), int(max(0, cy[j] - lado * 0.55)); x1, y1 = int(min(w, x0 + lado)), int(min(h, y0 + lado * 1.15))
+            cr = src[y0:y1, x0:x1][:, :, ::-1].astype(np.float32) / 255
+            y = ses.run(None, {nom: cr.transpose(2, 0, 1)[None]})[0][0].transpose(1, 2, 0)
+            sr = cv2.resize((np.clip(y, 0, 1) * 255)[:, :, ::-1], ((x1 - x0) * 2, (y1 - y0) * 2), interpolation=cv2.INTER_AREA)
+            mk = np.zeros(sr.shape[:2], np.float32); mk[e:-e, e:-e] = 1; mk = cv2.GaussianBlur(mk, (0, 0), 16)[:, :, None] * mezcla
+            base = up[y0 * 2:y1 * 2, x0 * 2:x1 * 2].astype(np.float32)
+            up[y0 * 2:y1 * 2, x0 * 2:x1 * 2] = (base * (1 - mk) + sr * mk).clip(0, 255).round().astype(np.uint8)
+            cv2.imwrite(dst + '.tmp.png', up, [cv2.IMWRITE_PNG_COMPRESSION, 1]); os.replace(dst + '.tmp.png', dst)
+        print('tramo', k, 'listo', flush=True)
+
 def video(t):
     k = tramo_de(t); d = os.path.join(SEG_DIR, '%02d' % k); n = len(os.listdir(d))
     i = min(n, int(round((t - INI[k]) * FPS)) + 1); dsr = os.path.join(SR_DIR, '%02d' % k, '%04d.png' % i)
@@ -559,6 +591,7 @@ def main():
     args = sys.argv[1:]
     if args and args[0] == '--preparar': preparar(); return
     if args and args[0] == '--superres': superres(args[1]); return
+    if args and args[0] == '--cara': superres_cara(args[1], args[2]); return
     if args and args[0] == '--ver':
         pv = os.path.join(SAL, 'prev'); os.makedirs(pv, exist_ok=True)
         for x in args[1:]: frame(float(x)).save(os.path.join(pv, f'p_{float(x):05.2f}.png'))
