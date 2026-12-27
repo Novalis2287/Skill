@@ -2,7 +2,7 @@
 (references/estilo-testimonios.md), igual que los testimonios de Paz y Julio (reel_paz.py, reel_julio.py).
 
 1080×1920, 30 fps, SDR BT.709, colores intactos. Material fuera del repositorio, en videos/maria/src/:
-  testimonio.mp4   entrevista (720×1280)
+  testimonio.mov   entrevista, original del iPhone (1080×1920 HEVC)
   antes_sonrisa.png, despues_sonrisa.png   fotos del antes y el después (opcionales: sin ellas no hay panel)
   palabras.json    transcripción palabra a palabra (faster-whisper medium)
   corte.json       tramos, subtítulos, palabras clave y título (palabras de la paciente)
@@ -44,6 +44,7 @@ _CJ = os.path.join(SRC, 'corte.json')
 _C = json.load(open(_CJ)) if os.path.exists(_CJ) else {'tramos': [], 'subs': []}
 TRAMOS = [tuple(x) for x in _C['tramos']]
 SUBS = [tuple(x) for x in _C['subs']]
+VIDEO = 'testimonio.mov'   # original del iPhone: 1080×1920 HEVC
 CART_DUR = 5.6     # final de marca «Esencia» (final_novalis_esencia.py)
 ZOOM = (1.0, 1.0)       # sin zoom: cada plano tal cual el original
 
@@ -59,8 +60,8 @@ def cortes():
         res.append((max(a - 0.15, (prev + a) / 2), min(e + 0.25, (e + nxt) / 2)))
     return res
 
-COLA_T = (105.40, 107.70)   # original: la paciente sonríe en silencio -> cola bajo el ANTES | DESPUÉS
-SONRISA = (17.90, 19.40)    # original: la paciente se ríe a cámara -> cierre del testimonio
+COLA_T = (91.72, 94.02)      # original: la paciente sonríe en silencio -> cola bajo el ANTES | DESPUÉS
+SONRISA = (4.22, 5.72)      # original: la paciente se ríe a cámara -> cierre del testimonio
 CORTES = cortes() if os.path.exists(os.path.join(SRC, 'palabras.json')) else []
 K_FIN = len(CORTES) - 2                               # los dos últimos tramos de corte.json: empieza el cierre
 if CORTES: CORTES += [COLA_T, SONRISA]
@@ -82,7 +83,7 @@ def preparar():
     for k, (i, o) in enumerate(CORTES):
         d = os.path.join(SEG_DIR, '%02d' % k); os.makedirs(d, exist_ok=True)
         for f_ in os.listdir(d): os.remove(os.path.join(d, f_))
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{i:.3f}', '-i', os.path.join(SRC, 'testimonio.mp4'),
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{i:.3f}', '-i', os.path.join(SRC, VIDEO),
                         '-t', f'{o - i:.3f}', '-vf', f'fps={FPS},{RGB}', os.path.join(d, '%04d.png')], check=True)
     # audio: tramos con fundidos de 30 ms, nivelado suave de la voz (habla bajito en algunas frases), normalizado
     fl = []; n = len(CORTES)
@@ -90,7 +91,7 @@ def preparar():
         fo = o - i - 0.03
         fl.append(f'[0:a]atrim={i:.3f}:{o:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st={fo:.3f}:d=0.03[s{k}]')
     fl.append(''.join(f'[s{k}]' for k in range(n)) + f'concat=n={n}:v=0:a=1,dynaudnorm=f=200:g=11:p=0.9:m=8,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad[o]')
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, 'testimonio.mp4'), '-filter_complex', ';'.join(fl),
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, VIDEO), '-filter_complex', ';'.join(fl),
                     '-map', '[o]', '-t', f'{END:.3f}', '-ac', '2', '-ar', '48000', os.path.join(SAL, 'audio.wav')], check=True)
     srt(os.path.join(SRC, NOMBRE + '.srt'))
     print('tramos:', [(round(i, 2), round(o, 2)) for i, o in CORTES]); print('montaje', round(T_CART, 2), '+ cartela =', round(END, 2), 's')
@@ -543,11 +544,11 @@ def main():
     ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * paso), str(min(N, (i + 1) * paso))]) for i in range(k)]
     for p in ps: p.wait()
     out = os.path.join(SAL, NOMBRE + '.mp4'); tmp = out + '.tmp.mp4'
-    # máxima calidad, sin tope de bitrate ni de tamaño (CRF 6: prácticamente sin pérdida); la imagen del original tal cual
+    # máxima calidad, sin tope de bitrate ni de tamaño (CRF 8: sin pérdida visible; cabe en el límite de envío de 400 MB); la imagen del original tal cual
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png'),
                     '-i', os.path.join(SAL, 'audio_final.wav'),
                     '-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
-                    '-c:v', 'libx264', '-preset', 'slower', '-crf', '6', '-tune', 'film', '-profile:v', 'high', '-level', '5.1',
+                    '-c:v', 'libx264', '-preset', 'slower', '-crf', '8', '-tune', 'film', '-profile:v', 'high', '-level', '5.1',
                     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
                     '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-shortest', tmp], check=True)
     for f_ in os.listdir(SAL):

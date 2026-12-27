@@ -618,11 +618,11 @@ def main():
     ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * paso), str(min(N, (i + 1) * paso))]) for i in range(k)]
     for p in ps: p.wait()
     out = os.path.join(SAL, NOMBRE + '.mp4'); tmp = out + '.tmp.mp4'
-    # máxima calidad, sin tope de bitrate ni de tamaño (CRF 6: prácticamente sin pérdida); la imagen del original tal cual
+    # máxima calidad, sin tope de bitrate ni de tamaño (CRF 8: sin pérdida visible; cabe en el límite de envío de 400 MB); la imagen del original tal cual
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png'),
                     '-i', os.path.join(SAL, 'audio_final.wav'),
                     '-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
-                    '-c:v', 'libx264', '-preset', 'slower', '-crf', '6', '-tune', 'film', '-profile:v', 'high', '-level', '5.1',
+                    '-c:v', 'libx264', '-preset', 'slower', '-crf', '8', '-tune', 'film', '-profile:v', 'high', '-level', '5.1',
                     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
                     '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-shortest', tmp], check=True)
     for f_ in os.listdir(SAL):
