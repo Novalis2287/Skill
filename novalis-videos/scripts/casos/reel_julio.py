@@ -47,7 +47,7 @@ _C = json.load(open(_CJ)) if os.path.exists(_CJ) else {'tramos': [], 'subs': []}
 TRAMOS = [tuple(x) for x in _C['tramos']]
 SUBS = [tuple(x) for x in _C['subs']]
 CART_DUR = 5.6     # final de marca «Esencia» (final_novalis_esencia.py)
-ZOOM = (1.0, 1.035)      # zoom alterno suave en los cortes (el original es 540p: más zoom = menos nitidez)
+ZOOM = (1.0, 1.02)      # zoom alterno suave en los cortes (el original es 540p: más zoom = menos nitidez)
 
 def _palabras(): return json.load(open(os.path.join(SRC, 'palabras.json')))
 
@@ -63,7 +63,8 @@ def cortes():
 
 COLA_T = (122.80, 126.00)   # original: el paciente mira la tablet en silencio -> cola bajo el ANTES | DESPUÉS
 SONRISA = (237.90, 239.30)  # original: el paciente sonríe a cámara en silencio -> cierre del testimonio
-K_TAB, K_DIF, K_TAB_FIN = 3, 4, 5                     # tablet: aparece el ANTES · la línea descubre el DESPUÉS · fin
+K_TAB, K_DIF, K_TAB_FIN = 3, 3, 4                     # tablet: aparece el ANTES · la línea descubre el DESPUÉS · vuelve al ANTES
+T_DIF = 95.3                                          # original: la línea descubre el DESPUÉS (pausa antes de la reacción)
 CORTES = cortes() if os.path.exists(os.path.join(SRC, 'palabras.json')) else []
 K_FIN = len(CORTES) - 2                               # los dos últimos tramos de corte.json: empieza el cierre
 if CORTES: CORTES += [COLA_T, SONRISA]
@@ -346,12 +347,14 @@ def _cuadro(n, lado, zoom=1.0):
 
 def ventana_antes(im, t):
     """Tablet: ANTES a tarjeta completa; al pedir ver la diferencia, una línea cian descubre el DESPUÉS."""
-    a0, a1 = INI[K_TAB] + 0.2, INI[K_TAB_FIN + 1]
+    a0, a1 = INI[K_TAB] + 0.1, INI[K_TAB_FIN + 1]
     if not (a0 <= t < a1): return
     al = min(eo((t - a0) / 0.4), 1 - b.ph(t, a1 - 0.3, a1))
     x0, y0, x1, y1 = CAJA_A; w, h = x1 - x0, y1 - y0
     A_, D_ = _foto_caja('antes_sonrisa', w, h), _foto_caja('despues_sonrisa', w, h)
-    ts = o2t(K_DIF, 94.85); u = b.ph(t, ts, ts + 0.9); xl = round(w * u); comp = A_.copy()
+    ts = o2t(K_DIF, T_DIF); u = b.ph(t, ts, ts + 0.9)
+    tv = INI[K_TAB_FIN] + 0.15; v = b.ph(t, tv, tv + 0.8)            # al comentar cómo estaba: la línea vuelve y muestra el ANTES
+    u = u * (1 - v); xl = round(w * u); comp = A_.copy()
     if xl > 0: comp.paste(D_.crop((0, 0, xl, h)), (0, 0))
     _panel(im, comp, CAJA_A, al, 'ANTES', False, la=1 - b.ph(u, 0.3, 0.55))
     if u > 0.45:
@@ -359,7 +362,7 @@ def ventana_antes(im, t):
         c = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dc = ImageDraw.Draw(c); la = b.ph(u, 0.45, 0.8) * al
         _tracking(dc, ((x0 + x1) / 2, y1 - 40), 'DESPUÉS', J(30, 'Regular'), BLANCO + (int(255 * la),), 9)
         dc.rectangle([(x0 + x1) / 2 - 22, y1 - 18, (x0 + x1) / 2 + 22, y1 - 16], fill=CIAN + (int(255 * la),)); im.alpha_composite(c)
-    if 0 < u < 1: _linea(im, CAJA_A, x0 + xl)
+    if 0 < u < 1 and (b.ph(t, ts, ts + 0.9) < 1 or 0 < v < 1): _linea(im, CAJA_A, x0 + xl)
 
 def _linea(im, caja, x):
     x0, y0, x1, y1 = caja; ln = Image.new('RGBA', (W, H), (0, 0, 0, 0))
@@ -462,7 +465,8 @@ def sfx_testimonio(n):
         if m > 0: L[i:i + m] += xl[:m] * g; R[i:i + m] += xr[:m] * g
     pon(sf.whoosh(0.8, 400, 1800, 0.6, 1), 0.05, 0.07); pon(sf.tono(493.88, 1.4, 0.25, 0.5), 0.4, 0.035)
     t1 = INI[K_TAB] + 0.2; pon(sf.whoosh(0.5, 600, 2000, 0.55, 5), t1 - 0.1, 0.05); pon(sf.tono(587.33, 1.3, 0.25, 0.5), t1 + 0.05, 0.03)
-    td = o2t(K_DIF, 94.85); pon(sf.destello(1.0, 8), td - 0.05, 0.08); pon(sf.tono(739.99, 1.6, 0.3, 0.6), td + 0.85, 0.03)
+    pon(sf.whoosh(0.5, 1600, 700, 0.5, 4), INI[K_TAB_FIN] + 0.1, 0.035)              # vuelta al ANTES
+    td = o2t(K_DIF, T_DIF); pon(sf.destello(1.0, 8), td - 0.05, 0.08); pon(sf.tono(739.99, 1.6, 0.3, 0.6), td + 0.85, 0.03)
     pon(sf.whoosh(0.45, 1800, 600, 0.5, 6), INI[K_TAB_FIN + 1] - 0.35, 0.03)
     t2 = INI[K_FIN] + 0.2; pon(sf.whoosh(0.5, 600, 2000, 0.55, 7), t2 - 0.1, 0.05)
     pon(sf.destello(1.0, 8), t2 + 0.95, 0.09); pon(sf.tono(830.61, 1.8, 0.3, 0.7), t2 + 1.85, 0.035)
@@ -531,7 +535,6 @@ def video(t):
     im = fr.resize((fw, fh), Image.LANCZOS)
     x0 = (fw - W) // 2; y0 = round((fh - H) * 0.30)              # el zoom se centra en la cara (tercio superior)
     im = im.crop((x0, y0, x0 + W, y0 + H))
-    if not con_sr: im = im.filter(ImageFilter.UnsharpMask(radius=2.0, percent=60, threshold=2))  # sin IA: recupera algo de detalle
     return im.convert('RGBA')
 
 FIN_DIR = os.path.join(RAIZ, 'videos/final/fr')        # fotogramas del final «Esencia»
@@ -585,7 +588,7 @@ def main():
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png'),
                     '-i', os.path.join(SAL, 'audio_final.wav'),
                     '-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
-                    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-maxrate', '9M', '-bufsize', '18M', '-profile:v', 'high', '-level', '4.2',
+                    '-c:v', 'libx264', '-preset', 'slow', '-crf', '13', '-maxrate', '9M', '-bufsize', '18M', '-profile:v', 'high', '-level', '4.2',
                     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
                     '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-shortest', tmp], check=True)
     for f_ in os.listdir(SAL):
