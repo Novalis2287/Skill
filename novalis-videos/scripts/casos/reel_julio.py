@@ -478,7 +478,7 @@ def musica_fondo(voz, sr, nivel=-31.0, lazo=10.0, xf=3.0):
     from scipy.io import wavfile
     tmp = os.path.join(SAL, 'musica_tmp.wav')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, MUSICA), '-t', '52.5',
-                    '-af', f'loudnorm=I={nivel}:TP=-12:LRA=7,aresample={sr}', '-ac', '2', tmp], check=True)
+                    '-af', f'loudnorm=I={nivel}:TP=-9:LRA=7,aresample={sr}', '-ac', '2', tmp], check=True)
     _, m = wavfile.read(tmp); os.remove(tmp); m = m.astype(np.float32) / 32768
     n = len(voz); out = m.copy()
     while len(out) < n + sr:                                       # alargar: fundido cruzado hacia `lazo`
