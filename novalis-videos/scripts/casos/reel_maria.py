@@ -3,7 +3,7 @@
 
 1080×1920, 30 fps, SDR BT.709, colores intactos. Material fuera del repositorio, en videos/maria/src/:
   testimonio.mov   entrevista, original del iPhone (1080×1920 HEVC)
-  antes_sonrisa.png, despues_sonrisa.png   fotos del antes y el después (opcionales: sin ellas no hay panel)
+  antes_cara.png, despues_cara.png   fotos del antes y el después (del final del vídeo original; sin ellas no hay panel)
   palabras.json    transcripción palabra a palabra (faster-whisper medium)
   corte.json       tramos, subtítulos, palabras clave y título (palabras de la paciente)
   musica.m4a       piano de fondo (aportado por la clínica)
@@ -250,7 +250,7 @@ AZ_N = (5, 139, 192); CIAN = (168, 230, 255); TINTA = (8, 28, 48)
 Y_SUB = 1010                      # centro de los subtítulos: bajo la cara, sobre el jersey oscuro (no sobre el cuello de rayas)
 Y_TIT = 1165                      # títulos sobre el jersey oscuro, cerca de la cara (se leen y están en el foco)
 CAJA_A = (90, 1095, W - 90, 1695)              # tablet: foto de la sonrisa 3:2 (900×600)
-P_IZQ, P_DER = (40, 1090, 527, 1530), (553, 1090, 1040, 1530)   # cierre: ANTES | DESPUÉS, sonrisas
+P_IZQ, P_DER = (40, 1090, 527, 1730), (553, 1090, 1040, 1730)   # cierre: ANTES | DESPUÉS, rostro completo (vertical)
 def eo(x, n=3): x = min(max(x, 0), 1); return 1 - (1 - x) ** n
 def _tracking(d, xy, txt, f, fill, tr, anchor='mm'):
     ws = [d.textlength(c, font=f) for c in txt]; tot = sum(ws) + tr * (len(txt) - 1)
@@ -354,14 +354,15 @@ def _linea(im, caja, x):
     g.putalpha(ImageChops.multiply(g.getchannel('A'), m)); im.alpha_composite(g)
 
 _OSC = None
-HAY_FOTOS = all(os.path.exists(os.path.join(SRC, n + '.png')) for n in ('antes_sonrisa', 'despues_sonrisa'))
+FOTO_A, FOTO_D = 'antes_cara', 'despues_cara'          # cierre: rostro completo (estilo de la casa)
+HAY_FOTOS = all(os.path.exists(os.path.join(SRC, n + '.png')) for n in (FOTO_A, FOTO_D))
 def antes_despues(im, t):
     """Cierre: ANTES y DESPUÉS de la sonrisa, lado a lado. Una línea cian descubre el DESPUÉS."""
     a0 = INI[K_FIN] + 0.2; a1 = INI[K_SON]
     if not (a0 <= t < a1) or not HAY_FOTOS: return
     al = min(eo((t - a0) / 0.4), 1 - b.ph(t, a1 - 0.4, a1))
     w, h = P_IZQ[2] - P_IZQ[0], P_IZQ[3] - P_IZQ[1]; ts = a0 + 1.0; u = b.ph(t, ts, ts + 0.9)
-    A_, D_ = _foto_caja('antes_sonrisa', w, h), _foto_caja('despues_sonrisa', w, h)
+    A_, D_ = _foto_caja(FOTO_A, w, h), _foto_caja(FOTO_D, w, h)
     _panel(im, A_, P_IZQ, al, 'ANTES', False)
     xl = round(w * u); comp = Image.new('RGB', (w, h), (246, 248, 250))   # tarjeta limpia hasta que la línea descubre el DESPUÉS
     if xl > 0: comp.paste(D_.crop((0, 0, xl, h)), (0, 0))
