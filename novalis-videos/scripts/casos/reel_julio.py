@@ -47,7 +47,7 @@ _C = json.load(open(_CJ)) if os.path.exists(_CJ) else {'tramos': [], 'subs': []}
 TRAMOS = [tuple(x) for x in _C['tramos']]
 SUBS = [tuple(x) for x in _C['subs']]
 CART_DUR = 5.6     # final de marca «Esencia» (final_novalis_esencia.py)
-ZOOM = (1.0, 1.02)      # zoom alterno suave en los cortes (el original es 540p: más zoom = menos nitidez)
+ZOOM = (1.0, 1.0)       # sin zoom: cada plano tal cual el original
 
 def _palabras(): return json.load(open(os.path.join(SRC, 'palabras.json')))
 
