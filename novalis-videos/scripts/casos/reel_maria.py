@@ -355,6 +355,25 @@ def _linea(im, caja, x):
 
 _OSC = None
 FOTO_A, FOTO_D = 'antes_cara', 'despues_cara'          # cierre: rostro completo (estilo de la casa)
+DETECTOR = os.environ.get('YUNET', '')             # opcional: modelo YuNet (ONNX) para encuadrar por los ojos
+_OJOS = {}
+def _ojos(n):
+    """Centro y distancia de los ojos en la foto (YuNet), para igualar el tamaño del rostro entre el antes y el después."""
+    if n not in _OJOS:
+        import cv2
+        a = cv2.cvtColor(np.asarray(foto(n)), cv2.COLOR_RGB2BGR); hh, ww = a.shape[:2]
+        det = cv2.FaceDetectorYN_create(DETECTOR, '', (ww, hh), 0.6); _, r = det.detect(a)
+        (x1, y1, x2, y2) = r[0][4:8]; _OJOS[n] = ((x1 + x2) / 2, (y1 + y2) / 2, float(np.hypot(x2 - x1, y2 - y1)))
+    return _OJOS[n]
+def _foto_cara(n, w, h, dist=0.24, cy=0.44):
+    """Rostro completo con los ojos a la misma altura y la misma distancia entre ellos en las dos fotos."""
+    if not DETECTOR: return _foto_caja(n, w, h)
+    ex, ey, d = _ojos(n); s = dist * w / d; f = foto(n)
+    x0, y0 = ex - w / 2 / s, ey - cy * h / s
+    import cv2                                                        # bordes: prolonga el fondo liso de la foto
+    M = np.float32([[s, 0, -x0 * s], [0, s, -y0 * s]])
+    return Image.fromarray(cv2.warpAffine(np.asarray(f), M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE))
+T_SON_FOTOS = INI[K_SON - 1] + 0.2 if INI else 0   # paso a las fotos de la sonrisa (inicio de la cola en silencio)
 HAY_FOTOS = all(os.path.exists(os.path.join(SRC, n + '.png')) for n in (FOTO_A, FOTO_D))
 def antes_despues(im, t):
     """Cierre: ANTES y DESPUÉS de la sonrisa, lado a lado. Una línea cian descubre el DESPUÉS."""
@@ -362,7 +381,10 @@ def antes_despues(im, t):
     if not (a0 <= t < a1) or not HAY_FOTOS: return
     al = min(eo((t - a0) / 0.4), 1 - b.ph(t, a1 - 0.4, a1))
     w, h = P_IZQ[2] - P_IZQ[0], P_IZQ[3] - P_IZQ[1]; ts = a0 + 1.0; u = b.ph(t, ts, ts + 0.9)
-    A_, D_ = _foto_caja(FOTO_A, w, h), _foto_caja(FOTO_D, w, h)
+    A_, D_ = _foto_cara(FOTO_A, w, h), _foto_cara(FOTO_D, w, h)
+    v = b.ph(t, T_SON_FOTOS, T_SON_FOTOS + 0.6)                     # últimos segundos: el antes y el después de la sonrisa
+    if v > 0:
+        A_ = Image.blend(A_, _foto_caja('antes_sonrisa', w, h), v); D_ = Image.blend(D_, _foto_caja('despues_sonrisa', w, h), v)
     _panel(im, A_, P_IZQ, al, 'ANTES', False)
     xl = round(w * u); comp = Image.new('RGB', (w, h), (246, 248, 250))   # tarjeta limpia hasta que la línea descubre el DESPUÉS
     if xl > 0: comp.paste(D_.crop((0, 0, xl, h)), (0, 0))
@@ -451,6 +473,7 @@ def sfx_testimonio(n):
     if HAY_FOTOS:
         t2 = INI[K_FIN] + 0.2; pon(sf.whoosh(0.5, 600, 2000, 0.55, 7), t2 - 0.1, 0.05)
         pon(sf.destello(1.0, 8), t2 + 0.95, 0.09); pon(sf.tono(830.61, 1.8, 0.3, 0.7), t2 + 1.85, 0.035)
+        pon(sf.whoosh(0.5, 900, 1900, 0.55, 11), T_SON_FOTOS - 0.1, 0.035)     # paso a las sonrisas
         pon(sf.whoosh(0.45, 1500, 700, 0.5, 9), INI[K_SON] - 0.4, 0.03)
     pon(sf.acorde([164.81, 246.94, 329.63, 415.30, 493.88], INI[K_SON + 1] - INI[K_SON - 1] + 1.0, 1.2, 1.6), INI[K_SON - 1] - 0.2, 0.05)
     pon(sf.tono(659.25, 1.6, 0.2, 0.6), INI[K_SON] + 0.05, 0.025)                  # la sonrisa final
