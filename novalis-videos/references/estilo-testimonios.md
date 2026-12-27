@@ -66,8 +66,24 @@ soplo + tono limpio en el título, toque en la etiqueta del caso, soplo al entra
 del antes, destello con la línea cian, tono al descubrir el después, soplo suave al pasar a las
 sonrisas y un pad suave (Emaj9) en la cola. **Nada** en los subtítulos ni en el logo.
 
+**Música de fondo** (si la clínica la aporta, en `src/`): normalizada a ~ −31 LUFS, unos 17 dB
+bajo la voz, con −4 dB extra mientras se habla (ducking), alargada con fundido cruzado si es más
+corta que el montaje, y apagada al entrar el final de marca. Quitar ruidos al final del archivo.
+
+## Antes/después en la tablet (validado con Julio)
+Si el paciente mira el antes/después en una tablet: tarjeta grande con el ANTES; al pedir ver la
+diferencia, la línea cian descubre el DESPUÉS justo antes de su reacción; si luego comenta cómo
+estaba, la línea vuelve y enseña otra vez el ANTES. Cierre con ANTES | DESPUÉS de las sonrisas y
+una cola en silencio del paciente mirando la tablet.
+
+## Calidad de imagen
+**Aprovechar el original tal cual**: sin zoom entre cortes, sin realce de nitidez y sin IA.
+Codificación de alta calidad (CRF 13, tope 9 Mb/s, audio AAC 256 kb/s), hasta 100 MB.
+Si el original llega en baja resolución, pedir el archivo sin comprimir (desde la app Archivos o
+por AirDrop, no reenviado por WhatsApp).
+
 ## Flujo de trabajo
 1. Transcripción palabra a palabra y corte en `src/corte.json` (tramos + subtítulos, el doctor
    marcado con `"D"`).
 2. Fotogramas de prueba (`--ver t1 t2 …`) y enseñarlos como imagen antes de renderizar.
-3. Render completo, comprobar decodificación, ausencia de `colr`, tamaño ≤ 20 MB y sonoridad.
+3. Render completo, comprobar decodificación, ausencia de `colr`, tamaño ≤ 100 MB y sonoridad.
