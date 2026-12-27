@@ -581,11 +581,11 @@ def main():
     ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * paso), str(min(N, (i + 1) * paso))]) for i in range(k)]
     for p in ps: p.wait()
     out = os.path.join(SAL, NOMBRE + '.mp4'); tmp = out + '.tmp.mp4'
-    # alta calidad (sin límite de tamaño): CRF 15, una pasada
+    # alta calidad: CRF 15 con tope de 9 Mb/s (< 100 MB), una pasada; sin ampliación IA (se aprovecha el original tal cual)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png'),
                     '-i', os.path.join(SAL, 'audio_final.wav'),
                     '-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
-                    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-profile:v', 'high', '-level', '4.2',
+                    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-maxrate', '9M', '-bufsize', '18M', '-profile:v', 'high', '-level', '4.2',
                     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
                     '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-shortest', tmp], check=True)
     for f_ in os.listdir(SAL):
