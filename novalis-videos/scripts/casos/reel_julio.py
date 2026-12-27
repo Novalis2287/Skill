@@ -2,7 +2,7 @@
 (references/estilo-testimonios.md), igual que el testimonio de Paz (reel_paz.py).
 
 1080×1920, 30 fps, SDR BT.709, colores intactos. Material fuera del repositorio, en videos/julio/src/:
-  testimonio.mp4   entrevista (540×960, 244 s)
+  testimonio.mov   entrevista, original del iPhone (1080×1920 HEVC, 128 s, ya recortada)
   fotos.mov        sonrisa ANTES (0–3 s) y DESPUÉS (3–6 s)
   palabras.json    transcripción palabra a palabra (faster-whisper medium)
   corte.json       tramos y subtítulos (palabras del paciente)
@@ -47,6 +47,7 @@ _CJ = os.path.join(SRC, 'corte.json')
 _C = json.load(open(_CJ)) if os.path.exists(_CJ) else {'tramos': [], 'subs': []}
 TRAMOS = [tuple(x) for x in _C['tramos']]
 SUBS = [tuple(x) for x in _C['subs']]
+VIDEO = 'testimonio.mov'   # original del iPhone: 1080×1920 HEVC (antes, una copia comprimida de 540×960)
 CART_DUR = 5.6     # final de marca «Esencia» (final_novalis_esencia.py)
 ZOOM = (1.0, 1.0)       # sin zoom: cada plano tal cual el original
 
@@ -62,10 +63,10 @@ def cortes():
         res.append((max(a - 0.15, (prev + a) / 2), min(e + 0.25, (e + nxt) / 2)))
     return res
 
-COLA_T = (122.80, 126.00)   # original: el paciente mira la tablet en silencio -> cola bajo el ANTES | DESPUÉS
-SONRISA = (237.90, 239.30)  # original: el paciente sonríe a cámara en silencio -> cierre del testimonio
-K_TAB, K_DIF, K_TAB_FIN = 3, 3, 4                     # tablet: aparece el ANTES · la línea descubre el DESPUÉS · vuelve al ANTES
-T_DIF = 95.3                                          # original: la línea descubre el DESPUÉS (pausa antes de la reacción)
+COLA_T = (36.76, 39.96)       # original: el paciente mira la tablet en silencio -> cola bajo el ANTES | DESPUÉS
+SONRISA = (124.44, 125.84)   # original: el paciente sonríe a cámara en silencio -> cierre del testimonio
+K_TAB, K_DIF, K_TAB_FIN = 2, 2, 3                     # tablet: aparece el ANTES · la línea descubre el DESPUÉS · vuelve al ANTES
+T_DIF = 9.26                                          # original: la línea descubre el DESPUÉS (pausa antes de la reacción)
 CORTES = cortes() if os.path.exists(os.path.join(SRC, 'palabras.json')) else []
 K_FIN = len(CORTES) - 2                               # los dos últimos tramos de corte.json: empieza el cierre
 if CORTES: CORTES += [COLA_T, SONRISA]
@@ -87,7 +88,7 @@ def preparar():
     for k, (i, o) in enumerate(CORTES):
         d = os.path.join(SEG_DIR, '%02d' % k); os.makedirs(d, exist_ok=True)
         for f_ in os.listdir(d): os.remove(os.path.join(d, f_))
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{i:.3f}', '-i', os.path.join(SRC, 'testimonio.mp4'),
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{i:.3f}', '-i', os.path.join(SRC, VIDEO),
                         '-t', f'{o - i:.3f}', '-vf', f'fps={FPS},{RGB}', os.path.join(d, '%04d.png')], check=True)
     for nom, src, t in (('antes_sonrisa', 'fotos.mov', 1.5), ('despues_sonrisa', 'fotos.mov', 4.5)):
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(t), '-i', os.path.join(SRC, src), '-frames:v', '1',
@@ -98,7 +99,7 @@ def preparar():
         fo = o - i - 0.03
         fl.append(f'[0:a]atrim={i:.3f}:{o:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st={fo:.3f}:d=0.03[s{k}]')
     fl.append(''.join(f'[s{k}]' for k in range(n)) + f'concat=n={n}:v=0:a=1,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad[o]')
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, 'testimonio.mp4'), '-filter_complex', ';'.join(fl),
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, VIDEO), '-filter_complex', ';'.join(fl),
                     '-map', '[o]', '-t', f'{END:.3f}', '-ac', '2', '-ar', '48000', os.path.join(SAL, 'audio.wav')], check=True)
     srt(os.path.join(SRC, NOMBRE + '.srt'))
     print('tramos:', [(round(i, 2), round(o, 2)) for i, o in CORTES]); print('montaje', round(T_CART, 2), '+ cartela =', round(END, 2), 's')
