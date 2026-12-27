@@ -1,0 +1,9 @@
+src/
+fr/
+prev/
+*.mp4
+*.wav
+*_portada*.png
+*.srt
+pase*
+*_miniatura*.png
