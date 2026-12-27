@@ -61,10 +61,11 @@ def cortes():
     return res
 
 COLA_T = (91.72, 94.02)      # original: la paciente sonríe en silencio -> cola bajo el ANTES | DESPUÉS
+COLA_2 = (23.35, 25.45)     # original: sonríe en silencio mirándose al espejo -> cola más larga del antes/después
 SONRISA = (4.22, 5.72)      # original: la paciente se ríe a cámara -> cierre del testimonio
 CORTES = cortes() if os.path.exists(os.path.join(SRC, 'palabras.json')) else []
 K_FIN = len(CORTES) - 2                               # los dos últimos tramos de corte.json: empieza el cierre
-if CORTES: CORTES += [COLA_T, SONRISA]
+if CORTES: CORTES += [COLA_T, COLA_2, SONRISA]
 K_SON = len(CORTES) - 1
 INI = np.cumsum([0] + [o - i for i, o in CORTES]).tolist()        # inicio de cada tramo en el montaje
 T_CART = INI[-1] if INI else 0
@@ -373,11 +374,11 @@ def _foto_cara(n, w, h, dist=0.24, cy=0.44):
     import cv2                                                        # bordes: prolonga el fondo liso de la foto
     M = np.float32([[s, 0, -x0 * s], [0, s, -y0 * s]])
     return Image.fromarray(cv2.warpAffine(np.asarray(f), M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE))
-T_SON_FOTOS = INI[K_SON - 1] + 0.2 if INI else 0   # paso a las fotos de la sonrisa (inicio de la cola en silencio)
+T_SON_FOTOS = INI[K_SON - 2] + 0.2 if INI else 0   # paso a las fotos de la sonrisa (inicio de la cola en silencio)
 HAY_FOTOS = all(os.path.exists(os.path.join(SRC, n + '.png')) for n in (FOTO_A, FOTO_D))
 def antes_despues(im, t):
     """Cierre: ANTES y DESPUÉS de la sonrisa, lado a lado. Una línea cian descubre el DESPUÉS."""
-    a0 = INI[K_FIN] + 0.2; a1 = INI[K_SON]
+    a0 = INI[K_FIN] + 0.2; a1 = T_CART                 # hasta el final de marca (también durante la risa final)
     if not (a0 <= t < a1) or not HAY_FOTOS: return
     al = min(eo((t - a0) / 0.4), 1 - b.ph(t, a1 - 0.4, a1))
     w, h = P_IZQ[2] - P_IZQ[0], P_IZQ[3] - P_IZQ[1]; ts = a0 + 1.0; u = b.ph(t, ts, ts + 0.9)
@@ -474,8 +475,8 @@ def sfx_testimonio(n):
         t2 = INI[K_FIN] + 0.2; pon(sf.whoosh(0.5, 600, 2000, 0.55, 7), t2 - 0.1, 0.05)
         pon(sf.destello(1.0, 8), t2 + 0.95, 0.09); pon(sf.tono(830.61, 1.8, 0.3, 0.7), t2 + 1.85, 0.035)
         pon(sf.whoosh(0.5, 900, 1900, 0.55, 11), T_SON_FOTOS - 0.1, 0.035)     # paso a las sonrisas
-        pon(sf.whoosh(0.45, 1500, 700, 0.5, 9), INI[K_SON] - 0.4, 0.03)
-    pon(sf.acorde([164.81, 246.94, 329.63, 415.30, 493.88], INI[K_SON + 1] - INI[K_SON - 1] + 1.0, 1.2, 1.6), INI[K_SON - 1] - 0.2, 0.05)
+        pon(sf.whoosh(0.45, 1500, 700, 0.5, 9), T_CART - 0.4, 0.03)
+    pon(sf.acorde([164.81, 246.94, 329.63, 415.30, 493.88], INI[K_SON + 1] - INI[K_SON - 2] + 1.0, 1.2, 1.6), INI[K_SON - 2] - 0.2, 0.05)
     pon(sf.tono(659.25, 1.6, 0.2, 0.6), INI[K_SON] + 0.05, 0.025)                  # la sonrisa final
     L = sf.reverb(L, 1.4, 0.25, 3); R = sf.reverb(R, 1.4, 0.25, 4)
     return np.stack([L, R], 1).astype(np.float32)
