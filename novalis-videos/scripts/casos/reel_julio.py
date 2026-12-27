@@ -14,6 +14,7 @@ en silencio mirando la tablet · sonrisa final · final de marca «Esencia».
 
 Uso (desde novalis-videos/):
   python3 scripts/casos/reel_julio.py --preparar     # tramos del vídeo, fotos y audio montado
+  python3 scripts/casos/reel_julio.py --superres modelo.onnx   # ampliación IA de los fotogramas (~2 h, reanudable)
   python3 scripts/casos/reel_julio.py --ver 1 6 20   # fotogramas de prueba (tiempo del montaje)
   python3 scripts/casos/reel_julio.py                # render + mp4 + srt
 """
@@ -504,13 +505,33 @@ def cartela(t):
     return im
 
 # ------------------------------------------------------------------ montaje
+SR_DIR = os.path.join(SRC, 'seg_sr')                     # fotogramas ampliados con IA (--superres), si existen
+def superres(modelo, mezcla=0.8):
+    """Amplía cada fotograma de los tramos 540×960 → 1080×1920 con Real-ESRGAN general x4v3 (ONNX, BSD-3) y lo mezcla
+    al 80 % con un Lanczos para que la piel no quede «pintada». Reanudable: salta los que ya existen."""
+    import onnxruntime as ort
+    ses = ort.InferenceSession(modelo); nom = ses.get_inputs()[0].name
+    for k in range(len(CORTES)):
+        d, o = os.path.join(SEG_DIR, '%02d' % k), os.path.join(SR_DIR, '%02d' % k); os.makedirs(o, exist_ok=True)
+        for f_ in sorted(os.listdir(d)):
+            dst = os.path.join(o, f_)
+            if os.path.exists(dst): continue
+            fr = Image.open(os.path.join(d, f_)).convert('RGB')
+            y = ses.run(None, {nom: (np.asarray(fr, np.float32) / 255).transpose(2, 0, 1)[None]})[0][0]
+            sr = Image.fromarray((np.clip(y.transpose(1, 2, 0), 0, 1) * 255 + 0.5).astype(np.uint8)).resize((W, H), Image.LANCZOS)
+            Image.blend(fr.resize((W, H), Image.LANCZOS), sr, mezcla).save(dst + '.tmp.png', compress_level=1); os.replace(dst + '.tmp.png', dst)
+        print('tramo', k, 'listo', flush=True)
+
 def video(t):
     k = tramo_de(t); d = os.path.join(SEG_DIR, '%02d' % k); n = len(os.listdir(d))
-    fr = Image.open(os.path.join(d, '%04d.png' % min(n, int(round((t - INI[k]) * FPS)) + 1))).convert('RGB')
+    i = min(n, int(round((t - INI[k]) * FPS)) + 1); dsr = os.path.join(SR_DIR, '%02d' % k, '%04d.png' % i)
+    con_sr = os.path.exists(dsr)
+    fr = Image.open(dsr if con_sr else os.path.join(d, '%04d.png' % i)).convert('RGB')
     z = ZOOM[k % 2]; fw, fh = round(W * z), round(H * z)
     im = fr.resize((fw, fh), Image.LANCZOS)
     x0 = (fw - W) // 2; y0 = round((fh - H) * 0.30)              # el zoom se centra en la cara (tercio superior)
-    im = im.crop((x0, y0, x0 + W, y0 + H)).filter(ImageFilter.UnsharpMask(radius=2.0, percent=60, threshold=2))  # recupera el detalle perdido al ampliar 540p→1080p
+    im = im.crop((x0, y0, x0 + W, y0 + H))
+    if not con_sr: im = im.filter(ImageFilter.UnsharpMask(radius=2.0, percent=60, threshold=2))  # sin IA: recupera algo de detalle
     return im.convert('RGBA')
 
 FIN_DIR = os.path.join(RAIZ, 'videos/final/fr')        # fotogramas del final «Esencia»
@@ -534,6 +555,7 @@ def frame(t):
 def main():
     args = sys.argv[1:]
     if args and args[0] == '--preparar': preparar(); return
+    if args and args[0] == '--superres': superres(args[1]); return
     if args and args[0] == '--ver':
         pv = os.path.join(SAL, 'prev'); os.makedirs(pv, exist_ok=True)
         for x in args[1:]: frame(float(x)).save(os.path.join(pv, f'p_{float(x):05.2f}.png'))
@@ -559,15 +581,13 @@ def main():
     ps = [subprocess.Popen([sys.executable, __file__, '--rango', str(i * paso), str(min(N, (i + 1) * paso))]) for i in range(k)]
     for p in ps: p.wait()
     out = os.path.join(SAL, NOMBRE + '.mp4'); tmp = out + '.tmp.mp4'
-    # dos pasadas: bitrate según la duración para quedar por debajo de 20 MB
-    base = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png')]
-    vid = ['-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
-           '-c:v', 'libx264', '-preset', 'veryslow', '-b:v', f'{int(18.6e6 * 8 / END / 1000) - 170}k', '-maxrate', '5000k', '-bufsize', '5000k',
-           '-profile:v', 'high', '-level', '4.1', '-passlogfile', os.path.join(SAL, 'pase'),
-           '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
-    subprocess.run(base + vid + ['-pass', '1', '-an', '-f', 'mp4', os.devnull], check=True)
-    subprocess.run(base + ['-i', os.path.join(SAL, 'audio_final.wav')] + vid + ['-pass', '2', '-c:a', 'aac', '-b:a', '160k',
-                   '-ar', '48000', '-shortest', tmp], check=True)
+    # alta calidad (sin límite de tamaño): CRF 15, una pasada
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fr, 'f%05d.png'),
+                    '-i', os.path.join(SAL, 'audio_final.wav'),
+                    '-vf', 'scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
+                    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-profile:v', 'high', '-level', '4.2',
+                    '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
+                    '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-shortest', tmp], check=True)
     for f_ in os.listdir(SAL):
         if f_.startswith('pase'): os.remove(os.path.join(SAL, f_))
     # BT.709 solo dentro del vídeo, sin caja «colr» (igual que los originales: el iPhone no le aplica gestión de color)
