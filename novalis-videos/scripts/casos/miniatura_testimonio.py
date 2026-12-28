@@ -52,7 +52,10 @@ def main(caso, var):
     base = os.path.join(src, cfg['foto']) if cfg.get('foto') else fr_p          # foto elegida por el usuario o fotograma
     sr_p = os.path.join(src, 'mini_sr_' + os.path.splitext(os.path.basename(base))[0] + '.png')
     mk_p = os.path.join(src, 'mini_mascara_' + os.path.splitext(os.path.basename(base))[0] + '.png')
-    if not os.path.exists(sr_p): superres(Image.open(base).convert('RGB'), os.environ['MODELO_SR']).save(sr_p)
+    if not os.path.exists(sr_p):
+        b0 = Image.open(base).convert('RGB')
+        if cfg.get('superres', True): superres(b0, os.environ['MODELO_SR']).save(sr_p)
+        else: b0.save(sr_p)                                   # foto ya en 1080p o más: sin IA, solo ampliación Lanczos
     foto = Image.open(sr_p).convert('RGB').resize((W, H), Image.LANCZOS)
     if not os.path.exists(mk_p):
         from rembg import remove, new_session
