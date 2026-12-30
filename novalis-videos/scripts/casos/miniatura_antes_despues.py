@@ -6,12 +6,14 @@ Los dos rostros se igualan por los ojos (YuNet): misma distancia entre ojos y mi
 Configuración en videos/<caso>/src/miniatura_ad.json (fuera del repositorio: fotos y nombre del paciente):
   {"antes": "mini_antes.jpg", "despues": "mini_despues.jpg", "lineas": [["EL ANTES Y DESPUÉS", "blanco", 112], …]}
 
-Uso (desde novalis-videos/):  YUNET=/ruta/face_detection_yunet.onnx python3 scripts/casos/miniatura_antes_despues.py maria [--diagonal | --elegante]
+Uso (desde novalis-videos/):  YUNET=/ruta/face_detection_yunet.onnx python3 scripts/casos/miniatura_antes_despues.py maria [--diagonal | --elegante] [--var gafas  → src/miniatura_ad_gafas.json]
 """
 import os, sys, json
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+VAR = sys.argv[sys.argv.index('--var') + 1] if '--var' in sys.argv else ''
+CFG = f'miniatura_ad_{VAR}.json' if VAR else 'miniatura_ad.json'
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 S = 2; W, H = 1080 * S, 1920 * S; MW = W // 2
 COL = {'blanco': (255, 255, 255), 'naranja': (247, 196, 48)}
@@ -60,7 +62,7 @@ def texto_con_sombra(im, items, fuerza=0.85):
 
 def main(caso):
     sal = os.path.join(RAIZ, 'videos', caso); src = os.path.join(sal, 'src')
-    cfg = json.load(open(os.path.join(src, 'miniatura_ad.json')))
+    cfg = json.load(open(os.path.join(src, CFG)))
     from PIL import ImageOps
     A = mitad(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['antes']))).convert('RGB'))
     D = mitad(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['despues']))).convert('RGB'))
@@ -104,23 +106,37 @@ DG_OJOS_DIST = 240                                      # distancia entre ojos (
 DG_ANTES, DG_DESPUES = (400, 470), (680, 1020)         # centro de los ojos de cada foto
 DG_BANDA0, DG_BANDA1, DG_TIT = 1350, 1415, 1432         # franja del título (px a 1080×1920)
 
-def colocar(img, centro, dist):
+def colocar(img, centro, dist, mascara=None):
+    """Foto escalada por los ojos. Con `mascara` (silueta del paciente) se recorta sobre blanco puro y el cuerpo
+    se desvanece por debajo del cuello: sirve cuando el fondo de la foto no es blanco del todo."""
     ex, ey, d = ojos(img); s = dist * S / d; cx, cy = centro[0] * S, centro[1] * S
     M = np.float32([[s, 0, cx - ex * s], [0, s, cy - ey * s]])
     fo = cv2.warpAffine(np.asarray(img), M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_CONSTANT, borderValue=(255, 255, 255))
-    # el borde de la foto se funde con el blanco (sin cortes rectos donde termina la imagen)
     m = cv2.warpAffine(np.full(np.asarray(img).shape[:2], 255, np.uint8), M, (W, H), flags=cv2.INTER_LINEAR, borderValue=0)
-    m = cv2.GaussianBlur(cv2.erode(m, np.ones((3, 3), np.uint8), iterations=60 * S), (0, 0), 40 * S)[..., None] / 255.0
+    if mascara is None:   # el borde de la foto se funde con el blanco (sin cortes rectos donde termina la imagen)
+        m = cv2.GaussianBlur(cv2.erode(m, np.ones((3, 3), np.uint8), iterations=60 * S), (0, 0), 40 * S)[..., None] / 255.0
+    else:
+        m = cv2.GaussianBlur(cv2.erode(m, np.ones((3, 3), np.uint8), iterations=3 * S), (0, 0), 3 * S).astype(np.float32) / 255
+        h0, w0 = np.asarray(img).shape[:2]; x0, x1 = M[0, 2], M[0, 2] + w0 * s; y1 = M[1, 2] + h0 * s; F = 0.9 * dist * S
+        xx = np.arange(W, dtype=np.float32)[None, :]; yy = np.arange(H, dtype=np.float32)[:, None]
+        m *= (np.clip((xx - x0) / F, 0, 1) * np.clip((x1 - xx) / F, 0, 1)) * np.clip((y1 - yy) / F, 0, 1)   # lados y pie de la foto, no arriba
+        m *= cv2.warpAffine(np.asarray(mascara), M, (W, H), flags=cv2.INTER_LINEAR, borderValue=0).astype(np.float32) / 255
+        y = np.arange(H, dtype=np.float32)[:, None]; dd = dist * S
+        m *= np.clip(1 - (y - (cy + 1.95 * dd)) / (0.95 * dd), 0, 1) ** 1.5      # el cuerpo se desvanece bajo el cuello
+        m = m[..., None]
     return Image.fromarray((fo * m + 255 * (1 - m)).astype(np.uint8))
 
 def diagonal(caso):
     from PIL import ImageOps
     sal = os.path.join(RAIZ, 'videos', caso); src = os.path.join(sal, 'src')
-    cfg = json.load(open(os.path.join(src, 'miniatura_ad.json')))
+    cfg = json.load(open(os.path.join(src, CFG)))
     # posiciones por paciente (src/miniatura_ad.json), calculadas para que la línea pase entre las dos cabezas sin cortarlas
     dist = cfg.get('dg_ojos_dist', DG_OJOS_DIST)
-    A = colocar(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['antes']))).convert('RGB'), cfg.get('dg_antes', DG_ANTES), dist)
-    D = colocar(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['despues']))).convert('RGB'), cfg.get('dg_despues', DG_DESPUES), dist)
+    def foto(k, centro):
+        f = os.path.join(src, cfg[k]); mk = f.rsplit('.', 1)[0] + '_mascara.png'
+        mk = Image.open(mk).convert('L') if cfg.get('dg_recorte') and os.path.exists(mk) else None
+        return colocar(ImageOps.exif_transpose(Image.open(f)).convert('RGB'), centro, dist, mk)
+    A = foto('antes', cfg.get('dg_antes', DG_ANTES)); D = foto('despues', cfg.get('dg_despues', DG_DESPUES))
     (x1, y1), (x2, y2) = [(x * S, y * S) for x, y in cfg.get('dg_linea', DG_LINEA)]
     m = Image.new('L', (W, H), 0)                          # máscara del DESPUÉS: todo lo que queda bajo la línea
     k = (y2 - y1) / (x2 - x1); ImageDraw.Draw(m).polygon([(0, y1 - k * x1), (W, y1 + k * (W - x1)), (W, H), (0, H)], fill=255)
@@ -139,11 +155,11 @@ def diagonal(caso):
         d.text((cx * S, cy * S), t, font=f, fill=(4, 98, 150), anchor='mm')
         d.rectangle([cx * S - 26 * S, cy * S + 34 * S, cx * S + 26 * S, cy * S + 37 * S], fill=(5, 139, 192))
     # pie elegante sobre el azul: letras finas, el caso en amarillo y el logo blanco pequeño centrado abajo
-    pie_elegante(im, cfg.get('el_lineas', ['ANTES Y DESPUÉS', 'CASO REAL']), 1585, 1661, 1737); yt = 1770 * S
-    out = os.path.join(sal, f'antes-despues-{caso}_miniatura-diagonal.png')
+    pie_elegante(im, cfg.get('el_lineas', ['ANTES Y DESPUÉS', 'CASO REAL']), 1520, 1596, 1672); yt = 1705 * S
+    out = os.path.join(sal, f'antes-despues-{caso}_miniatura-diagonal' + (f'-{VAR}' if VAR else '') + '.png')
     im = im.convert('RGB'); im.save(out.replace('.png', '-2160.png'))
     # recorte 3:4 (1080×1440): lo que enseña hoy la cuadrícula del perfil de Instagram
-    p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 340, 1080, 1780)).save(out.replace('.png', '-3x4.png'))
+    p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 280, 1080, 1720)).save(out.replace('.png', '-3x4.png'))
     print(out, '· título hasta y =', yt // S)
 
 # ------------------------------------------------------------------ diseño elegante (fondo oscuro)
@@ -165,7 +181,7 @@ def mitad_oscura(img, mask):
 def elegante(caso):
     from PIL import ImageOps
     sal = os.path.join(RAIZ, 'videos', caso); src = os.path.join(sal, 'src')
-    cfg = json.load(open(os.path.join(src, 'miniatura_ad.json')))
+    cfg = json.load(open(os.path.join(src, CFG)))
     im = Image.new('RGBA', (W, H), EL_FONDO + (255,))
     for k, x in (('antes', 0), ('despues', MW)):
         f = os.path.join(src, cfg[k]); img = ImageOps.exif_transpose(Image.open(f)).convert('RGB')
