@@ -139,11 +139,11 @@ def diagonal(caso):
         d.text((cx * S, cy * S), t, font=f, fill=(4, 98, 150), anchor='mm')
         d.rectangle([cx * S - 26 * S, cy * S + 34 * S, cx * S + 26 * S, cy * S + 37 * S], fill=(5, 139, 192))
     # pie elegante sobre el azul: letras finas, el caso en amarillo y el logo blanco pequeño centrado abajo
-    pie_elegante(im, cfg.get('el_lineas', ['ANTES Y DESPUÉS', 'CASO REAL']), 1488, 1564, 1640); yt = 1670 * S
+    pie_elegante(im, cfg.get('el_lineas', ['ANTES Y DESPUÉS', 'CASO REAL']), 1585, 1661, 1737); yt = 1770 * S
     out = os.path.join(sal, f'antes-despues-{caso}_miniatura-diagonal.png')
     im = im.convert('RGB'); im.save(out.replace('.png', '-2160.png'))
     # recorte 3:4 (1080×1440): lo que enseña hoy la cuadrícula del perfil de Instagram
-    p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 240, 1080, 1680)).save(out.replace('.png', '-3x4.png'))
+    p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 340, 1080, 1780)).save(out.replace('.png', '-3x4.png'))
     print(out, '· título hasta y =', yt // S)
 
 # ------------------------------------------------------------------ diseño elegante (fondo oscuro)
