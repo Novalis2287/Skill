@@ -6,7 +6,7 @@ Los dos rostros se igualan por los ojos (YuNet): misma distancia entre ojos y mi
 Configuración en videos/<caso>/src/miniatura_ad.json (fuera del repositorio: fotos y nombre del paciente):
   {"antes": "mini_antes.jpg", "despues": "mini_despues.jpg", "lineas": [["EL ANTES Y DESPUÉS", "blanco", 112], …]}
 
-Uso (desde novalis-videos/):  YUNET=/ruta/face_detection_yunet.onnx python3 scripts/casos/miniatura_antes_despues.py maria
+Uso (desde novalis-videos/):  YUNET=/ruta/face_detection_yunet.onnx python3 scripts/casos/miniatura_antes_despues.py maria [--diagonal]
 """
 import os, sys, json
 import numpy as np, cv2
@@ -84,5 +84,57 @@ def main(caso):
     p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 285, 1080, 1635)).save(out.replace('.png', '-4x5.png'))
     print(out, '· título hasta y =', yt // S)
 
+# ------------------------------------------------------------------ diseño en diagonal
+# El ANTES arriba a la izquierda y el DESPUÉS abajo a la derecha, separados por la línea cian en diagonal:
+# caras más grandes (≈ +50 %) y franja del título más estrecha (≈ 25 % de la altura).
+DG_LINEA = ((1080, 250), (0, 1380))                     # de arriba a la derecha a abajo a la izquierda (px a 1080×1920)
+DG_OJOS_DIST = 240                                      # distancia entre ojos (px a 1080×1920)
+DG_ANTES, DG_DESPUES = (400, 470), (680, 1020)         # centro de los ojos de cada foto
+DG_BANDA0, DG_BANDA1, DG_TIT = 1350, 1415, 1432         # franja del título (px a 1080×1920)
+
+def colocar(img, centro):
+    ex, ey, d = ojos(img); s = DG_OJOS_DIST * S / d; cx, cy = centro[0] * S, centro[1] * S
+    M = np.float32([[s, 0, cx - ex * s], [0, s, cy - ey * s]])
+    return Image.fromarray(cv2.warpAffine(np.asarray(img), M, (W, H), flags=cv2.INTER_LANCZOS4,
+                                          borderMode=cv2.BORDER_CONSTANT, borderValue=(255, 255, 255)))
+
+def diagonal(caso):
+    from PIL import ImageOps
+    sal = os.path.join(RAIZ, 'videos', caso); src = os.path.join(sal, 'src')
+    cfg = json.load(open(os.path.join(src, 'miniatura_ad.json')))
+    A = colocar(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['antes']))).convert('RGB'), DG_ANTES)
+    D = colocar(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['despues']))).convert('RGB'), DG_DESPUES)
+    (x1, y1), (x2, y2) = [(x * S, y * S) for x, y in DG_LINEA]
+    m = Image.new('L', (W, H), 0)                          # máscara del DESPUÉS: todo lo que queda bajo la línea
+    k = (y2 - y1) / (x2 - x1); ImageDraw.Draw(m).polygon([(0, y1 - k * x1), (W, y1 + k * (W - x1)), (W, H), (0, H)], fill=255)
+    im = A.copy(); im.paste(D, (0, 0), m); im = im.convert('RGBA')
+    # línea cian: brillo suave + trazo fino
+    g = Image.new('L', (W, H), 0); ImageDraw.Draw(g).line([(0, y1 - k * x1), (W, y1 + k * (W - x1))], fill=170, width=30 * S)
+    g = g.filter(ImageFilter.GaussianBlur(12 * S)); im.paste(Image.new('RGBA', (W, H), CIAN + (255,)), (0, 0), g)
+    ImageDraw.Draw(im).line([(0, y1 - k * x1), (W, y1 + k * (W - x1))], fill=(235, 250, 255, 255), width=4 * S)
+    # franja del título
+    y = np.arange(H)[:, None]; al = np.clip((y - DG_BANDA0 * S) / ((DG_BANDA1 - DG_BANDA0) * S), 0, 1)
+    banda = Image.new('RGBA', (W, H), AZUL_OSC + (255,)); banda.putalpha(Image.fromarray(np.repeat((al * 255).astype(np.uint8), W, 1)))
+    im.alpha_composite(banda)
+    # etiquetas: en azul Novalis sobre el fondo blanco de cada foto
+    f = FJ(40 * S, 'SemiBold'); d = ImageDraw.Draw(im)
+    for (cx, cy), t in ((cfg.get('dg_et_antes', (870, 390)), 'A N T E S'), (cfg.get('dg_et_despues', (195, 1275)), 'D E S P U É S')):
+        d.text((cx * S, cy * S), t, font=f, fill=(4, 98, 150), anchor='mm')
+        d.rectangle([cx * S - 26 * S, cy * S + 34 * S, cx * S + 26 * S, cy * S + 37 * S], fill=(5, 139, 192))
+    # título (2 líneas) con sombra
+    items = []; yt = DG_TIT * S; dd = ImageDraw.Draw(im)
+    for txt, col, alto in cfg.get('dg_lineas', cfg['lineas']):
+        alto *= S; f = FT(alto); bx = dd.textbbox((0, 0), txt, font=f)
+        while bx[2] - bx[0] > W - 110 * S: alto -= 2; f = FT(alto); bx = dd.textbbox((0, 0), txt, font=f)
+        items.append(((W // 2, yt - bx[1] + (bx[3] - bx[1]) / 2), txt, f, COL[col], 'mm')); yt += bx[3] - bx[1] + 22 * S
+    texto_con_sombra(im, items, 0.85)
+    lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA'); lw = 150 * S
+    lg = lg.resize((lw, round(lw * lg.height / lg.width)), Image.LANCZOS); a = np.array(lg); a[..., :3] = (4, 98, 150); lg = Image.fromarray(a)
+    sl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); sl.paste(lg, (W - lw - 46 * S, 66 * S)); im.alpha_composite(sl)   # arriba a la derecha: no tapa el pelo
+    out = os.path.join(sal, f'antes-despues-{caso}_miniatura-diagonal.png')
+    im = im.convert('RGB'); im.save(out.replace('.png', '-2160.png'))
+    p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 285, 1080, 1635)).save(out.replace('.png', '-4x5.png'))
+    print(out, '· título hasta y =', yt // S)
+
 if __name__ == '__main__':
-    main(sys.argv[1])
+    diagonal(sys.argv[1]) if '--diagonal' in sys.argv else main(sys.argv[1])
