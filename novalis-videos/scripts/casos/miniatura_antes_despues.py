@@ -23,6 +23,18 @@ OJOS_DIST = 0.36 * MW                                  # distancia entre ojos (p
 OJOS_Y = 1150                                          # a S=2 (≈ 575 en 1080×1920): la cara dentro del recorte 4:5
 Y_BANDA0, Y_BANDA1, Y_TIT = 1830, 2140, 2420           # degradado al azul oscuro y comienzo del título (S=2)
 
+def pie_elegante(im, lineas, y1, y2, y_logo):
+    """Pie fino: línea 1 en blanco Jost Light muy espaciada, línea 2 en amarillo, logo Novalis pequeño en blanco centrado."""
+    d = ImageDraw.Draw(im)
+    def espaciado(y, txt, f, col, track):
+        anchos = [d.textlength(c, font=f) for c in txt]; x = (W - sum(anchos) - track * (len(txt) - 1)) / 2
+        for c, a in zip(txt, anchos): d.text((x, y), c, font=f, fill=col, anchor='lm'); x += a + track
+    espaciado(y1 * S, lineas[0], FJ(66 * S, 'Light'), (255, 255, 255), 20 * S)
+    espaciado(y2 * S, lineas[1], FJ(34 * S, 'Regular'), COL['naranja'], 12 * S)
+    lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA'); lw = 118 * S
+    lg = lg.resize((lw, round(lw * lg.height / lg.width)), Image.LANCZOS); a = np.array(lg); a[..., :3] = 255; lg = Image.fromarray(a)
+    im.alpha_composite(lg, ((W - lw) // 2, y_logo * S - lg.height // 2))
+
 def ojos(img):
     """Ojos con YuNet sobre una copia de 640 px (en fotos grandes el detector falla a tamaño completo)."""
     a = cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2BGR); h, w = a.shape[:2]; k = 640 / max(h, w)
@@ -126,16 +138,8 @@ def diagonal(caso):
     for (cx, cy), t in ((cfg.get('dg_et_antes', (870, 390)), 'A N T E S'), (cfg.get('dg_et_despues', (195, 1275)), 'D E S P U É S')):
         d.text((cx * S, cy * S), t, font=f, fill=(4, 98, 150), anchor='mm')
         d.rectangle([cx * S - 26 * S, cy * S + 34 * S, cx * S + 26 * S, cy * S + 37 * S], fill=(5, 139, 192))
-    # título (2 líneas) con sombra
-    items = []; yt = DG_TIT * S; dd = ImageDraw.Draw(im)
-    for txt, col, alto in cfg.get('dg_lineas', cfg['lineas']):
-        alto *= S; f = FT(alto); bx = dd.textbbox((0, 0), txt, font=f)
-        while bx[2] - bx[0] > W - 110 * S: alto -= 2; f = FT(alto); bx = dd.textbbox((0, 0), txt, font=f)
-        items.append(((W // 2, yt - bx[1] + (bx[3] - bx[1]) / 2), txt, f, COL[col], 'mm')); yt += bx[3] - bx[1] + 22 * S
-    texto_con_sombra(im, items, 0.85)
-    lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA'); lw = 150 * S
-    lg = lg.resize((lw, round(lw * lg.height / lg.width)), Image.LANCZOS); a = np.array(lg); a[..., :3] = (4, 98, 150); lg = Image.fromarray(a)
-    sl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); sl.paste(lg, (W - lw - 46 * S, 66 * S)); im.alpha_composite(sl)   # arriba a la derecha: no tapa el pelo
+    # pie elegante sobre el azul: letras finas, el caso en amarillo y el logo blanco pequeño centrado abajo
+    pie_elegante(im, cfg.get('el_lineas', ['ANTES Y DESPUÉS', 'CASO REAL']), 1448, 1524, 1598); yt = 1630 * S
     out = os.path.join(sal, f'antes-despues-{caso}_miniatura-diagonal.png')
     im = im.convert('RGB'); im.save(out.replace('.png', '-2160.png'))
     p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 285, 1080, 1635)).save(out.replace('.png', '-4x5.png'))
@@ -167,16 +171,7 @@ def elegante(caso):
         mk = Image.open(f.rsplit('.', 1)[0] + '_mascara.png').convert('L')
         im.paste(mitad_oscura(img, mk), (x, EL_PANEL0 * S))
     ImageDraw.Draw(im).rectangle([MW - 1 * S, EL_PANEL0 * S, MW + 1 * S, EL_PANEL1 * S], fill=EL_FONDO + (255,))   # junta fina
-    d = ImageDraw.Draw(im)
-    def espaciado(y, txt, f, col, track):
-        anchos = [d.textlength(c, font=f) for c in txt]; total = sum(anchos) + track * (len(txt) - 1); x = (W - total) / 2
-        for c, a in zip(txt, anchos): d.text((x, y), c, font=f, fill=col, anchor='lm'); x += a + track
-    t1, t2 = cfg.get('el_lineas', ['ANTES Y DESPUÉS', 'CASO REAL'])
-    espaciado(1395 * S, t1, FJ(66 * S, 'Light'), (255, 255, 255), 20 * S)
-    espaciado(1482 * S, t2, FJ(34 * S, 'Regular'), COL['naranja'], 12 * S)
-    lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA'); lw = 118 * S
-    lg = lg.resize((lw, round(lw * lg.height / lg.width)), Image.LANCZOS); a = np.array(lg); a[..., :3] = 255; lg = Image.fromarray(a)
-    im.alpha_composite(lg, ((W - lw) // 2, 1565 * S - lg.height // 2))
+    pie_elegante(im, cfg.get('el_lineas', ['ANTES Y DESPUÉS', 'CASO REAL']), 1395, 1482, 1565)
     out = os.path.join(sal, f'antes-despues-{caso}_miniatura-elegante.png')
     im = im.convert('RGB'); im.save(out.replace('.png', '-2160.png'))
     p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 285, 1080, 1635)).save(out.replace('.png', '-4x5.png'))
