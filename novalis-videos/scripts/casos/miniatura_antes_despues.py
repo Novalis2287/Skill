@@ -6,7 +6,7 @@ Los dos rostros se igualan por los ojos (YuNet): misma distancia entre ojos y mi
 Configuración en videos/<caso>/src/miniatura_ad.json (fuera del repositorio: fotos y nombre del paciente):
   {"antes": "mini_antes.jpg", "despues": "mini_despues.jpg", "lineas": [["EL ANTES Y DESPUÉS", "blanco", 112], …]}
 
-Uso (desde novalis-videos/):  YUNET=/ruta/face_detection_yunet.onnx python3 scripts/casos/miniatura_antes_despues.py maria [--diagonal]
+Uso (desde novalis-videos/):  YUNET=/ruta/face_detection_yunet.onnx python3 scripts/casos/miniatura_antes_despues.py maria [--diagonal | --elegante]
 """
 import os, sys, json
 import numpy as np, cv2
@@ -92,19 +92,24 @@ DG_OJOS_DIST = 240                                      # distancia entre ojos (
 DG_ANTES, DG_DESPUES = (400, 470), (680, 1020)         # centro de los ojos de cada foto
 DG_BANDA0, DG_BANDA1, DG_TIT = 1350, 1415, 1432         # franja del título (px a 1080×1920)
 
-def colocar(img, centro):
-    ex, ey, d = ojos(img); s = DG_OJOS_DIST * S / d; cx, cy = centro[0] * S, centro[1] * S
+def colocar(img, centro, dist):
+    ex, ey, d = ojos(img); s = dist * S / d; cx, cy = centro[0] * S, centro[1] * S
     M = np.float32([[s, 0, cx - ex * s], [0, s, cy - ey * s]])
-    return Image.fromarray(cv2.warpAffine(np.asarray(img), M, (W, H), flags=cv2.INTER_LANCZOS4,
-                                          borderMode=cv2.BORDER_CONSTANT, borderValue=(255, 255, 255)))
+    fo = cv2.warpAffine(np.asarray(img), M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_CONSTANT, borderValue=(255, 255, 255))
+    # el borde de la foto se funde con el blanco (sin cortes rectos donde termina la imagen)
+    m = cv2.warpAffine(np.full(np.asarray(img).shape[:2], 255, np.uint8), M, (W, H), flags=cv2.INTER_LINEAR, borderValue=0)
+    m = cv2.GaussianBlur(cv2.erode(m, np.ones((3, 3), np.uint8), iterations=60 * S), (0, 0), 40 * S)[..., None] / 255.0
+    return Image.fromarray((fo * m + 255 * (1 - m)).astype(np.uint8))
 
 def diagonal(caso):
     from PIL import ImageOps
     sal = os.path.join(RAIZ, 'videos', caso); src = os.path.join(sal, 'src')
     cfg = json.load(open(os.path.join(src, 'miniatura_ad.json')))
-    A = colocar(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['antes']))).convert('RGB'), DG_ANTES)
-    D = colocar(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['despues']))).convert('RGB'), DG_DESPUES)
-    (x1, y1), (x2, y2) = [(x * S, y * S) for x, y in DG_LINEA]
+    # posiciones por paciente (src/miniatura_ad.json), calculadas para que la línea pase entre las dos cabezas sin cortarlas
+    dist = cfg.get('dg_ojos_dist', DG_OJOS_DIST)
+    A = colocar(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['antes']))).convert('RGB'), cfg.get('dg_antes', DG_ANTES), dist)
+    D = colocar(ImageOps.exif_transpose(Image.open(os.path.join(src, cfg['despues']))).convert('RGB'), cfg.get('dg_despues', DG_DESPUES), dist)
+    (x1, y1), (x2, y2) = [(x * S, y * S) for x, y in cfg.get('dg_linea', DG_LINEA)]
     m = Image.new('L', (W, H), 0)                          # máscara del DESPUÉS: todo lo que queda bajo la línea
     k = (y2 - y1) / (x2 - x1); ImageDraw.Draw(m).polygon([(0, y1 - k * x1), (W, y1 + k * (W - x1)), (W, H), (0, H)], fill=255)
     im = A.copy(); im.paste(D, (0, 0), m); im = im.convert('RGBA')
@@ -136,5 +141,48 @@ def diagonal(caso):
     p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 285, 1080, 1635)).save(out.replace('.png', '-4x5.png'))
     print(out, '· título hasta y =', yt // S)
 
+# ------------------------------------------------------------------ diseño elegante (fondo oscuro)
+# Los dos rostros muy de cerca, lado a lado, sobre fondo casi negro (la paciente recortada con su máscara
+# src/<foto>_mascara.png); debajo, letras finas en blanco con mucho espaciado, la línea del caso en amarillo
+# y el logo Novalis pequeño en blanco, centrado abajo.
+EL_FONDO = (7, 10, 14)
+EL_OJOS_DIST = 0.42 * MW                                # rostro grande pero entero (orejas y pelo dentro)
+EL_PANEL0, EL_PANEL1 = 325, 1290                        # franja de las fotos (px a 1080×1920)
+EL_OJOS_Y = 717                                         # altura de los ojos (px a 1080×1920)
+
+def mitad_oscura(img, mask):
+    ex, ey, d = ojos(img); s = EL_OJOS_DIST / d; h = (EL_PANEL1 - EL_PANEL0) * S
+    M = np.float32([[s, 0, MW / 2 - ex * s], [0, s, (EL_OJOS_Y - EL_PANEL0) * S - ey * s]])
+    fo = cv2.warpAffine(np.asarray(img), M, (MW, h), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+    m = cv2.warpAffine(np.asarray(mask), M, (MW, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)[..., None] / 255
+    return Image.fromarray((fo * m + np.float32(EL_FONDO) * (1 - m)).astype(np.uint8))
+
+def elegante(caso):
+    from PIL import ImageOps
+    sal = os.path.join(RAIZ, 'videos', caso); src = os.path.join(sal, 'src')
+    cfg = json.load(open(os.path.join(src, 'miniatura_ad.json')))
+    im = Image.new('RGBA', (W, H), EL_FONDO + (255,))
+    for k, x in (('antes', 0), ('despues', MW)):
+        f = os.path.join(src, cfg[k]); img = ImageOps.exif_transpose(Image.open(f)).convert('RGB')
+        mk = Image.open(f.rsplit('.', 1)[0] + '_mascara.png').convert('L')
+        im.paste(mitad_oscura(img, mk), (x, EL_PANEL0 * S))
+    ImageDraw.Draw(im).rectangle([MW - 1 * S, EL_PANEL0 * S, MW + 1 * S, EL_PANEL1 * S], fill=EL_FONDO + (255,))   # junta fina
+    d = ImageDraw.Draw(im)
+    def espaciado(y, txt, f, col, track):
+        anchos = [d.textlength(c, font=f) for c in txt]; total = sum(anchos) + track * (len(txt) - 1); x = (W - total) / 2
+        for c, a in zip(txt, anchos): d.text((x, y), c, font=f, fill=col, anchor='lm'); x += a + track
+    t1, t2 = cfg.get('el_lineas', ['ANTES Y DESPUÉS', 'CASO REAL'])
+    espaciado(1395 * S, t1, FJ(66 * S, 'Light'), (255, 255, 255), 20 * S)
+    espaciado(1482 * S, t2, FJ(34 * S, 'Regular'), COL['naranja'], 12 * S)
+    lg = Image.open(os.path.join(RAIZ, 'assets/logo-azul.png')).convert('RGBA'); lw = 118 * S
+    lg = lg.resize((lw, round(lw * lg.height / lg.width)), Image.LANCZOS); a = np.array(lg); a[..., :3] = 255; lg = Image.fromarray(a)
+    im.alpha_composite(lg, ((W - lw) // 2, 1565 * S - lg.height // 2))
+    out = os.path.join(sal, f'antes-despues-{caso}_miniatura-elegante.png')
+    im = im.convert('RGB'); im.save(out.replace('.png', '-2160.png'))
+    p1 = im.resize((1080, 1920), Image.LANCZOS); p1.save(out); p1.crop((0, 285, 1080, 1635)).save(out.replace('.png', '-4x5.png'))
+    print(out)
+
 if __name__ == '__main__':
-    diagonal(sys.argv[1]) if '--diagonal' in sys.argv else main(sys.argv[1])
+    if '--diagonal' in sys.argv: diagonal(sys.argv[1])
+    elif '--elegante' in sys.argv: elegante(sys.argv[1])
+    else: main(sys.argv[1])
