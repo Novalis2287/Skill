@@ -362,6 +362,79 @@ def preparar():
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, 'gancho.mp4'), '-t', str(G_END + 0.2),
                     '-vf', 'scale=in_range=tv:out_range=pc:in_color_matrix=bt709:flags=accurate_rnd+full_chroma_int', os.path.join(GFR, '%04d.png')], check=True)
 
+# ------------------------------------------------------------------ sonido: música y efectos (todo sintetizado, sin licencias)
+NOTA = lambda m: 440.0 * 2 ** ((m - 69) / 12)
+PENTA = [76, 78, 80, 83, 85, 88]                  # Mi mayor pentatónica (misma tonalidad que la música): E5 F#5 G#5 B5 C#6 E6
+
+def cristal(f, dur=1.2):
+    """Nota de cristal: tono limpio, brillo tenue y cola larga."""
+    return SF.tono(f, dur, 0.45, 0.5) * 0.9
+
+def burbuja(f0=500, f1=900, dur=0.18):
+    n = int(dur * SF.SR); t = np.arange(n) / SF.SR; f = f0 + (f1 - f0) * (t / dur) ** 0.5
+    return np.sin(2 * np.pi * np.cumsum(f) / SF.SR) * np.exp(-t / 0.05)
+
+def efectos(pon):
+    W_ = lambda d, a, b, s=0: SF.whoosh(d, a, b, 0.55, s)
+    # gancho: entrada de cada título
+    pon(W_(0.6, 400, 2400, 1), 0.05, 0.05, -0.3); pon(cristal(NOTA(76)), 0.45, 0.022)
+    tp = T_G('Podemos'); pon(W_(0.5, 600, 2600, 2), tp - 0.3, 0.045, 0.3); pon(cristal(NOTA(83)), tp + 0.1, 0.022)
+    # transición del doctor al esquema: aire + acorde suave
+    pon(W_(0.9, 300, 3000, 3), G_END - 0.6, 0.07)
+    L, R = SF.acorde([NOTA(m) for m in (52, 59, 64, 68)], 2.4, 0.25, 1.4); pon((L, R), G_END - 0.1, 0.03)
+    # cambio de sección: aire breve que cruza de lado a lado
+    for k, (ts, _) in enumerate(SECC[1:]): pon(W_(0.55, 700, 2200, 10 + k), ts - 0.25, 0.04, 0.4 if k % 2 else -0.4)
+    # leyenda: una nota de cristal por paso, en escala ascendente
+    for j, (_, _, _, cue) in enumerate(LEY): pon(cristal(NOTA(PENTA[j])), T(cue, 1, G_END), 0.022, -0.2)
+    # muela dañada: dos toques graves, ligeramente tensos
+    td = T('dañada'); pon(SF.tono(NOTA(56), 1.2, 0.2, 0.5), td, 0.03); pon(SF.tono(NOTA(57), 1.2, 0.2, 0.5), td + 0.22, 0.025)
+    pon(SF.tick(0.2, 1800, 4), T('salvar') - 0.1, 0.05, 0.4)
+    # extracción: aire que sube mientras la muela sale; toque limpio en «intacto»
+    te = T('extraemos'); pon(W_(2.6, 250, 1800, 21), te - 0.1, 0.05)
+    pon(cristal(NOTA(88), 1.6), T('intacto'), 0.018, 0.4); pon(SF.tick(0.2, 2400, 5), T('hueso', 1, S_EXT), 0.04, 0.4)
+    # implante: baja con un barrido y asienta con un golpe grave suave
+    tc = T('colocamos'); pon(W_(0.7, 2400, 500, 22), tc - 0.3, 0.05)
+    tb = T('implante', 1, S_IMP) + 0.2; pon(SF.golpe_grave(0.9, 110, 50), tb, 0.10); pon(SF.tick(0.15, 3200, 6), tb, 0.03)
+    pon(SF.tick(0.2, 2400, 7), T('hueco', 1, S_IMP), 0.035, -0.4); pon(cristal(NOTA(83)), T('nueva'), 0.02, 0.4)
+    # comparación: el hueso que se pierde (tono que cae) y el que se mantiene (acorde estable)
+    pon(W_(0.6, 500, 2000, 23), S_POR + 0.6, 0.035)
+    n = int(1.6 * SF.SR); t_ = np.arange(n) / SF.SR; cae = np.sin(2 * np.pi * np.cumsum(330 * 2 ** (-t_ / 1.6)) / SF.SR) * SF.env_adsr(n, 0.15, 0.7)
+    pon(cae, T('pasa') - 0.2, 0.025)
+    # osteointegración: burbujas suaves con cada onda y brillo en «une»
+    ti = T('hueso', 1, S_MES) - 0.3
+    for k in range(int((S_DEF - ti) / 0.48)): pon(burbuja(380 + 30 * (k % 3), 620 + 40 * (k % 3)), ti + k * 0.48, 0.03, (-0.3, 0, 0.3)[k % 3])
+    pon(SF.destello(1.0, 8), T('une') - 0.2, 0.06)
+    # muela definitiva: baja la corona, asienta y brilla
+    tcd = T('colocamos', 1, S_DEF); pon(W_(0.6, 2200, 600, 24), tcd - 0.2, 0.045)
+    tm = T('muela', 1, S_DEF) + 0.2; pon(SF.golpe_grave(0.7, 120, 60), tm, 0.07); pon(SF.destello(0.9, 9), T('definitiva'), 0.07)
+    L, R = SF.acorde([NOTA(m) for m in (64, 68, 71, 75)], 2.2, 0.08, 1.2); pon((L, R), T('definitiva'), 0.025)
+    # ventajas: cada tarjeta con una nota; cada paso de la línea con un toque mínimo
+    pon(cristal(NOTA(76)), T('Una', 1, S_VEN), 0.025); pon(SF.golpe_grave(0.5, 90, 55), T('Una', 1, S_VEN), 0.05)
+    pon(cristal(NOTA(80)), T('menos', 1, S_VEN), 0.025); pon(SF.golpe_grave(0.5, 90, 55), T('menos', 1, S_VEN), 0.05)
+    for j in range(4): pon(SF.tick(0.15, 2000 + 150 * j, 30 + j), T('dos', 1, S_VEN) + 0.12 * j, 0.03, -0.3 + 0.2 * j)
+    for j in range(2): pon(SF.tick(0.15, 2600 + 200 * j, 40 + j), T('tiempo', 1, S_VEN) + 0.12 * j, 0.035)
+    # valoración: tres toques en la lista, aire en «Escríbeme» y acorde con brillo en VALORACIÓN
+    for j in range(3): pon(cristal(NOTA(PENTA[j + 1])), T('por', 1, S_VAL) + 0.35 * j, 0.016, -0.3)
+    pon(W_(0.5, 600, 2400, 50), T('Escríbeme') - 0.3, 0.04)
+    tv = T('valoración'); pon(SF.golpe_grave(0.7, 100, 50), tv, 0.08); pon(SF.destello(1.0, 10), tv, 0.06)
+    L, R = SF.acorde([NOTA(m) for m in (52, 64, 68, 71, 76)], 2.6, 0.05, 1.6); pon((L, R), tv, 0.03)
+    pon(W_(0.7, 1800, 500, 51), T_CART - 0.5, 0.04)
+
+def musica_fondo(voz, sr):
+    """Música «Pulso» (pad cálido + pulso suave, sintetizada) a ~ −30 LUFS; se aparta 4 dB bajo la voz y se apaga en el final."""
+    import musica_testimonio as MT
+    from scipy.io import wavfile
+    from scipy.ndimage import maximum_filter1d, uniform_filter1d
+    n = len(voz); m = MT.musica('A', T_CART + 1.5)
+    tmp = os.path.join(SAL, 'pase_m'); wavfile.write(tmp + '.wav', MT.SR, m)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp + '.wav', '-af', f'loudnorm=I=-30:TP=-9:LRA=7,aresample={sr}', '-ac', '2', tmp + 'n.wav'], check=True)
+    _, m = wavfile.read(tmp + 'n.wav'); os.remove(tmp + '.wav'); os.remove(tmp + 'n.wav')
+    m = m.astype(np.float32) / 32768; out = np.zeros((n, 2), np.float32); out[:min(n, len(m))] = m[:n]
+    env = np.convolve(np.abs(voz[:, 0]), np.ones(int(0.05 * sr)) / int(0.05 * sr), 'same')
+    hay = uniform_filter1d(maximum_filter1d((env > 0.02).astype(np.float32), int(0.4 * sr)), int(0.3 * sr))
+    t = np.arange(n) / sr; g = (1 - 0.37 * hay) * np.clip(t / 1.2, 0, 1) * np.clip((T_CART + 0.4 - t) / 1.4, 0, 1)
+    return out * g[:, None]
+
 def audio():
     from scipy.io import wavfile
     sr = 48000; tmp = os.path.join(SAL, 'pase_')
@@ -372,14 +445,21 @@ def audio():
     n = int(round(END * sr)); a = np.zeros((n, 2), np.float32)
     for f, t0 in ((tmp + 'g.wav', 0.0), (tmp + 'v.wav', G_END)):
         _, x = wavfile.read(f); x = x.astype(np.float32) / 32768; i = int(round(t0 * sr)); m = min(len(x), n - i); a[i:i + m] += x[:m]
-    def pon(s, t0, g):
-        s = np.asarray(s, np.float32); s = s if s.ndim == 2 else np.stack([s, s], 1); i = int(round(t0 * sr)); m = min(len(s), n - i)
-        if m > 0: a[i:i + m] += s[:m] * g
-    pon(SF.whoosh(0.5, 900, 2600, 0.5, 3), G_END - 0.25, 0.05)                          # paso del doctor al esquema
-    for ts, _ in SECC[1:]: pon(SF.tick(0.2, 2200, 5), ts + 0.1, 0.035)                    # cambio de sección
-    pon(SF.tono(880, 0.9, 0.3, 0.4), T('valoración'), 0.035)                             # VALORACIÓN
-    pon(SF.whoosh(0.45, 1500, 700, 0.5, 9), T_CART - 0.4, 0.03)
-    fm = SF.mezcla(CART_DUR).astype(np.float32); pon(fm, T_CART, 1.0)
+    voz = a.copy()
+    fx = np.zeros_like(a)                                                                # bus de efectos (lleva reverb)
+    def pon(s_, t0, g, pan=0.0, bus=None):
+        bus = fx if bus is None else bus
+        if isinstance(s_, tuple): s_ = np.stack(s_, 1)
+        s_ = np.asarray(s_, np.float32); s_ = s_ if s_.ndim == 2 else np.stack([s_ * (1 - max(pan, 0)), s_ * (1 + min(pan, 0))], 1)
+        i = int(round(t0 * sr)); m = min(len(s_), n - i)
+        if m > 0 and i >= 0: bus[i:i + m] += s_[:m] * g
+    efectos(pon)
+    from scipy import signal as _sg
+    fxL = SF.reverb(fx[:, 0], 1.8, 0.30, 11); fxR = SF.reverb(fx[:, 1], 1.8, 0.30, 12)
+    a = voz + np.stack([fxL, fxR], 1).astype(np.float32)
+    a += musica_fondo(voz, sr)
+    pon(SF.mezcla(CART_DUR).astype(np.float32), T_CART, 1.0, bus=a)
+    x_ = np.abs(a); a = np.where(x_ > 0.9, np.sign(a) * (0.9 + 0.1 * np.tanh((x_ - 0.9) / 0.1)), a)     # limitador suave, solo en los picos
     wavfile.write(os.path.join(SAL, 'audio_final.wav'), sr, (np.clip(a, -1, 1) * 32767).astype(np.int16))
     for f in (tmp + 'g.wav', tmp + 'v.wav'): os.remove(f)
 
