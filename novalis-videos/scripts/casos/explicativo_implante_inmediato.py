@@ -364,7 +364,7 @@ def preparar():
 
 # ------------------------------------------------------------------ sonido: música y efectos (todo sintetizado, sin licencias)
 NOTA = lambda m: 440.0 * 2 ** ((m - 69) / 12)
-PENTA = [76, 78, 80, 83, 85, 88]                  # Mi mayor pentatónica (misma tonalidad que la música): E5 F#5 G#5 B5 C#6 E6
+PENTA = [76, 79, 81, 83, 86, 88]                  # Mi menor pentatónica (tonalidad del piano de fondo): E5 G5 A5 B5 D6 E6
 
 def cristal(f, dur=1.2):
     """Nota de cristal: tono limpio, brillo tenue y cola larga."""
@@ -381,13 +381,13 @@ def efectos(pon):
     tp = T_G('Podemos'); pon(W_(0.5, 600, 2600, 2), tp - 0.3, 0.045, 0.3); pon(cristal(NOTA(83)), tp + 0.1, 0.022)
     # transición del doctor al esquema: aire + acorde suave
     pon(W_(0.9, 300, 3000, 3), G_END - 0.6, 0.07)
-    L, R = SF.acorde([NOTA(m) for m in (52, 59, 64, 68)], 2.4, 0.25, 1.4); pon((L, R), G_END - 0.1, 0.03)
+    L, R = SF.acorde([NOTA(m) for m in (52, 59, 64, 67)], 2.4, 0.25, 1.4); pon((L, R), G_END - 0.1, 0.03)
     # cambio de sección: aire breve que cruza de lado a lado
     for k, (ts, _) in enumerate(SECC[1:]): pon(W_(0.55, 700, 2200, 10 + k), ts - 0.25, 0.04, 0.4 if k % 2 else -0.4)
     # leyenda: una nota de cristal por paso, en escala ascendente
     for j, (_, _, _, cue) in enumerate(LEY): pon(cristal(NOTA(PENTA[j])), T(cue, 1, G_END), 0.022, -0.2)
     # muela dañada: dos toques graves, ligeramente tensos
-    td = T('dañada'); pon(SF.tono(NOTA(56), 1.2, 0.2, 0.5), td, 0.03); pon(SF.tono(NOTA(57), 1.2, 0.2, 0.5), td + 0.22, 0.025)
+    td = T('dañada'); pon(SF.tono(NOTA(55), 1.2, 0.2, 0.5), td, 0.03); pon(SF.tono(NOTA(54), 1.2, 0.2, 0.5), td + 0.22, 0.025)
     pon(SF.tick(0.2, 1800, 4), T('salvar') - 0.1, 0.05, 0.4)
     # extracción: aire que sube mientras la muela sale; toque limpio en «intacto»
     te = T('extraemos'); pon(W_(2.6, 250, 1800, 21), te - 0.1, 0.05)
@@ -407,32 +407,32 @@ def efectos(pon):
     # muela definitiva: baja la corona, asienta y brilla
     tcd = T('colocamos', 1, S_DEF); pon(W_(0.6, 2200, 600, 24), tcd - 0.2, 0.045)
     tm = T('muela', 1, S_DEF) + 0.2; pon(SF.golpe_grave(0.7, 120, 60), tm, 0.07); pon(SF.destello(0.9, 9), T('definitiva'), 0.07)
-    L, R = SF.acorde([NOTA(m) for m in (64, 68, 71, 75)], 2.2, 0.08, 1.2); pon((L, R), T('definitiva'), 0.025)
+    L, R = SF.acorde([NOTA(m) for m in (64, 67, 71, 74)], 2.2, 0.08, 1.2); pon((L, R), T('definitiva'), 0.025)
     # ventajas: cada tarjeta con una nota; cada paso de la línea con un toque mínimo
     pon(cristal(NOTA(76)), T('Una', 1, S_VEN), 0.025); pon(SF.golpe_grave(0.5, 90, 55), T('Una', 1, S_VEN), 0.05)
-    pon(cristal(NOTA(80)), T('menos', 1, S_VEN), 0.025); pon(SF.golpe_grave(0.5, 90, 55), T('menos', 1, S_VEN), 0.05)
+    pon(cristal(NOTA(79)), T('menos', 1, S_VEN), 0.025); pon(SF.golpe_grave(0.5, 90, 55), T('menos', 1, S_VEN), 0.05)
     for j in range(4): pon(SF.tick(0.15, 2000 + 150 * j, 30 + j), T('dos', 1, S_VEN) + 0.12 * j, 0.03, -0.3 + 0.2 * j)
     for j in range(2): pon(SF.tick(0.15, 2600 + 200 * j, 40 + j), T('tiempo', 1, S_VEN) + 0.12 * j, 0.035)
     # valoración: tres toques en la lista, aire en «Escríbeme» y acorde con brillo en VALORACIÓN
     for j in range(3): pon(cristal(NOTA(PENTA[j + 1])), T('por', 1, S_VAL) + 0.35 * j, 0.016, -0.3)
     pon(W_(0.5, 600, 2400, 50), T('Escríbeme') - 0.3, 0.04)
     tv = T('valoración'); pon(SF.golpe_grave(0.7, 100, 50), tv, 0.08); pon(SF.destello(1.0, 10), tv, 0.06)
-    L, R = SF.acorde([NOTA(m) for m in (52, 64, 68, 71, 76)], 2.6, 0.05, 1.6); pon((L, R), tv, 0.03)
+    L, R = SF.acorde([NOTA(m) for m in (52, 64, 67, 71, 76)], 2.6, 0.05, 1.6); pon((L, R), tv, 0.03)
     pon(W_(0.7, 1800, 500, 51), T_CART - 0.5, 0.04)
 
-def musica_fondo(voz, sr):
-    """Música «Pulso» (pad cálido + pulso suave, sintetizada) a ~ −30 LUFS; se aparta 4 dB bajo la voz y se apaga en el final."""
-    import musica_testimonio as MT
+MUSICA = 'musica.m4a'          # piano de fondo de la clínica (src/, el mismo del reel de María, en Mi menor); se usa 0–52,5 s
+def musica_fondo(voz, sr, nivel=-31.0):
+    """Como en el reel de María: piano a ~ −31 LUFS, se aparta 4 dB cuando se habla y se apaga al entrar el final de marca."""
     from scipy.io import wavfile
     from scipy.ndimage import maximum_filter1d, uniform_filter1d
-    n = len(voz); m = MT.musica('A', T_CART + 1.5)
-    tmp = os.path.join(SAL, 'pase_m'); wavfile.write(tmp + '.wav', MT.SR, m)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp + '.wav', '-af', f'loudnorm=I=-30:TP=-9:LRA=7,aresample={sr}', '-ac', '2', tmp + 'n.wav'], check=True)
-    _, m = wavfile.read(tmp + 'n.wav'); os.remove(tmp + '.wav'); os.remove(tmp + 'n.wav')
-    m = m.astype(np.float32) / 32768; out = np.zeros((n, 2), np.float32); out[:min(n, len(m))] = m[:n]
+    n = len(voz); tmp = os.path.join(SAL, 'pase_m.wav')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(SRC, MUSICA), '-t', '52.5',
+                    '-af', f'loudnorm=I={nivel}:TP=-9:LRA=7,aresample={sr}', '-ac', '2', tmp], check=True)
+    _, m = wavfile.read(tmp); os.remove(tmp); m = m.astype(np.float32) / 32768
+    out = np.zeros((n, 2), np.float32); out[:min(n, len(m))] = m[:n]
     env = np.convolve(np.abs(voz[:, 0]), np.ones(int(0.05 * sr)) / int(0.05 * sr), 'same')
     hay = uniform_filter1d(maximum_filter1d((env > 0.02).astype(np.float32), int(0.4 * sr)), int(0.3 * sr))
-    t = np.arange(n) / sr; g = (1 - 0.37 * hay) * np.clip(t / 1.2, 0, 1) * np.clip((T_CART + 0.4 - t) / 1.4, 0, 1)
+    t = np.arange(n) / sr; g = (1 - 0.37 * hay) * np.clip(t / 1.0, 0, 1) * np.clip((T_CART + 0.6 - t) / 1.6, 0, 1)
     return out * g[:, None]
 
 def audio():
