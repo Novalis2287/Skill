@@ -493,7 +493,7 @@ def portada(path):
     dd = ImageDraw.Draw(im, 'RGBA')
     _tracking(dd, (W // 2, 440), 'IMPLANTE INMEDIATO', J(26, 'Regular'), AMB + (255,), 12)
     dd.text((W // 2, 520), 'Muela fuera e implante', font=J(74, 'Light'), fill=(245, 248, 252, 255), anchor='mm')
-    dd.text((W // 2, 610), 'el mismo día', font=J(74, 'Medium'), fill=(245, 248, 252, 255), anchor='mm')
+    dd.text((W // 2, 610), 'el mismo día', font=J(74, 'Medium'), fill=AMB + (255,), anchor='mm')
     dd.rectangle([W // 2 - 60, 668, W // 2 + 60, 670], fill=AMB + (255,))                       # subrayado fino bajo «el mismo día»
     # pie: dos datos separados por una línea fina
     yb = 1435
