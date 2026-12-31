@@ -463,9 +463,28 @@ def audio():
     wavfile.write(os.path.join(SAL, 'audio_final.wav'), sr, (np.clip(a, -1, 1) * 32767).astype(np.int16))
     for f in (tmp + 'g.wav', tmp + 'v.wav'): os.remove(f)
 
+# ------------------------------------------------------------------ portada (sin el doctor: muela fuera e implante en el mismo hueco)
+def portada(path):
+    """Limpia: título, esquema (la muela sale en discontinua y el implante ocupa su hueco) y una línea discreta."""
+    im = fondo(); Y0 = 585                                             # sin los bordes de las muelas superiores
+    E = esquema(dict(ext=1), lambda d: (alveolo(d, 0.7), implante(d)))
+    low = Image.new('RGBA', E.size); low.paste(E.crop((0, Y0, W, HH)), (0, Y0))
+    ov = Image.new('RGBA', (W * K, HH * K)); d = ImageDraw.Draw(ov); DY = -330
+    dpath(d, catmull([(x, y + DY) for x, y in lower_tooth(XM)], True, 6), WH, 0.75, 4, 14, 10)
+    low.alpha_composite(ov.resize((W, HH), Image.LANCZOS))
+    sch = low.crop((90, 220, 990, 1150)); sch = sch.resize((int(sch.width * 0.92), int(sch.height * 0.92)), Image.LANCZOS)
+    im.alpha_composite(sch, ((W - sch.width) // 2, 700))
+    dd = ImageDraw.Draw(im, 'RGBA')
+    lg = B.LOGO.resize((170, int(170 * B.LOGO.height / B.LOGO.width)), Image.LANCZOS); im.alpha_composite(lg, ((W - 170) // 2, 300))
+    dd.text((W // 2, 425), 'MUELA FUERA E IMPLANTE', font=F('Anton-Regular.woff', 92), fill=WH, anchor='ma')
+    dd.text((W // 2, 530), 'EL MISMO DÍA', font=F('Anton-Regular.woff', 92), fill=AMB, anchor='ma')
+    _tracking(dd, (W // 2, 1590), 'UNA SOLA CIRUGÍA EN LUGAR DE DOS', J(30, 'Regular'), (225, 235, 248, 235), 5)
+    im = im.convert('RGB'); im.save(path); im.crop((0, 285, W, 1635)).save(path.replace('.png', '-4x5.png')); print(path)
+
 def main():
     args = sys.argv[1:]
     if args and args[0] == '--preparar': preparar(); return
+    if args and args[0] == '--portada': portada(os.path.join(SAL, NOMBRE + '_portada.png')); return
     if args and args[0] == '--ver':
         pv = os.path.join(SAL, 'prev'); os.makedirs(pv, exist_ok=True)
         for x in args[1:]: frame(float(x)).save(os.path.join(pv, f'p_{float(x):05.2f}.png'))
