@@ -308,7 +308,7 @@ def sub_gancho(im, t):
             _con_sombra(im, capa, al); return
 
 TIT = [('IMPLANTE INMEDIATO', 'Muela fuera e implante', 'el mismo día'), ('UNA SOLA CITA', 'Extracción + implante', 'en la misma cita')]
-Y_TG = 1560                        # título: panel de vidrio oscuro sobre la parte baja de la bata (lejos de la cara)
+Y_TG = 1300                        # título: panel de vidrio oscuro sobre la parte baja de la bata (lejos de la cara)
 def titulo_gancho(im, t):
     tp = T_G('Podemos')
     for k, (t0, t1) in enumerate(((0.3, tp - 0.15), (tp, G_END))):
