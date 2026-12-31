@@ -468,10 +468,10 @@ def portada(path):
     """Portada premium: azul noche, esquema de líneas finas que se funde con el fondo, implante iluminado en ámbar,
     título en Jost y pie mínimo (1 cirugía · 1 cita). Todo dentro del recorte 4:5 (filas 285–1635)."""
     y = np.linspace(0, 1, H)[:, None, None]
-    top, bot = np.array([22, 40, 66]), np.array([10, 20, 36])
+    top, bot = np.array([62, 98, 142]), np.array([40, 70, 110])
     bg = (top * (1 - y) + bot * y) * np.ones((1, W, 1))
     xx = (np.arange(W) - W / 2)[None, :]; yy = (np.arange(H) - 1080)[:, None]
-    luz = np.exp(-(xx ** 2 / (2 * 420 ** 2) + yy ** 2 / (2 * 520 ** 2)))[..., None] * np.array([30, 48, 70])   # luz suave en el centro
+    luz = np.exp(-(xx ** 2 / (2 * 420 ** 2) + yy ** 2 / (2 * 520 ** 2)))[..., None] * np.array([26, 36, 46])   # luz suave en el centro
     im = Image.fromarray(np.clip(bg + luz, 0, 255).astype(np.uint8)).convert('RGBA')
     Y0 = 585
     E = esquema(dict(ext=1), lambda d: (alveolo(d, 0.55), implante(d)))
