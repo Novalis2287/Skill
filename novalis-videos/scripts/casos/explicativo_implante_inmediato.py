@@ -479,32 +479,32 @@ def portada(path):
     ov = Image.new('RGBA', (W * K, HH * K)); d = ImageDraw.Draw(ov); DY = -300
     dpath(d, catmull([(x, yv + DY) for x, yv in lower_tooth(XM)], True, 6), WH, 0.7, 3, 12, 12)
     low.alpha_composite(ov.resize((W, HH), Image.LANCZOS))
-    c0x, c0y, c1x, c1y = 150, 290, 930, 1075; sch = low.crop((c0x, c0y, c1x, c1y)); esc = 0.86
+    c0x, c0y, c1x, c1y = 150, 290, 930, 1075; sch = low.crop((c0x, c0y, c1x, c1y)); esc = 0.64
     sch = sch.resize((int(sch.width * esc), int(sch.height * esc)), Image.LANCZOS)
     # se funde con el fondo: muelas vecinas atenuadas y hueso que se desvanece abajo
     sw, sh_ = sch.size; u = np.abs(np.arange(sw) - sw / 2) / (sw / 2); v = np.arange(sh_) / sh_
     m = (np.clip(1.15 - u ** 1.6 * 0.95, 0.28, 1)[None, :] * np.clip((1 - v) / 0.16, 0, 1)[:, None])
     sch.putalpha(Image.fromarray((np.array(sch.getchannel('A'), float) * m).astype(np.uint8)))
-    ox, oy = (W - sw) // 2, 700
+    ox, oy = (W - sw) // 2, 790
     gx, gy = ox + int((IX - c0x) * esc), oy + int((920 - c0y) * esc)
-    g = Image.new('L', (W, H), 0); ImageDraw.Draw(g).ellipse([gx - 90, gy - 150, gx + 90, gy + 150], fill=150)
+    g = Image.new('L', (W, H), 0); ImageDraw.Draw(g).ellipse([gx - 70, gy - 115, gx + 70, gy + 115], fill=150)
     halo = Image.new('RGBA', (W, H), AMB + (255,)); halo.putalpha(g.filter(ImageFilter.GaussianBlur(70))); im.alpha_composite(halo)
     im.alpha_composite(sch, (ox, oy))
     dd = ImageDraw.Draw(im, 'RGBA')
-    _tracking(dd, (W // 2, 440), 'IMPLANTE INMEDIATO', J(26, 'Regular'), AMB + (255,), 12)
-    dd.text((W // 2, 520), 'Muela fuera e implante', font=J(74, 'Light'), fill=(245, 248, 252, 255), anchor='mm')
-    dd.text((W // 2, 610), 'el mismo día', font=J(74, 'Medium'), fill=AMB + (255,), anchor='mm')
-    dd.rectangle([W // 2 - 60, 668, W // 2 + 60, 670], fill=AMB + (255,))                       # subrayado fino bajo «el mismo día»
+    _tracking(dd, (W // 2, 410), 'IMPLANTE INMEDIATO', J(36, 'Medium'), AMB + (255,), 12)
+    dd.text((W // 2, 520), 'Muela fuera e implante', font=J(98, 'Regular'), fill=(245, 248, 252, 255), anchor='mm')
+    dd.text((W // 2, 640), 'el mismo día', font=J(112, 'SemiBold'), fill=AMB + (255,), anchor='mm')
+    dd.rectangle([W // 2 - 70, 718, W // 2 + 70, 721], fill=AMB + (255,))                       # subrayado fino bajo «el mismo día»
     # pie: dos datos separados por una línea fina
-    yb = 1435
-    for cx, n_, t_ in ((W // 2 - 165, '1', 'CIRUGÍA'), (W // 2 + 165, '1', 'CITA')):
-        fn, fl = J(60, 'Light'), J(26, 'Regular'); wn = dd.textlength(n_, font=fn)
+    yb = 1395
+    for cx, n_, t_ in ((W // 2 - 215, '1', 'CIRUGÍA'), (W // 2 + 215, '1', 'CITA')):
+        fn, fl = J(84, 'Regular'), J(38, 'Medium'); wn = dd.textlength(n_, font=fn)
         wl = sum(dd.textlength(c, font=fl) for c in t_) + 8 * (len(t_) - 1); x0 = cx - (wn + 18 + wl) / 2
         dd.text((x0, yb), n_, font=fn, fill=AMB + (255,), anchor='lm')
         _tracking(dd, (x0 + wn + 18 + wl / 2, yb), t_, fl, (225, 233, 244, 255), 8)
-    dd.line([(W // 2, yb - 30), (W // 2, yb + 30)], fill=(255, 255, 255, 90), width=2)
-    lg = B.LOGO.resize((110, int(110 * B.LOGO.height / B.LOGO.width)), Image.LANCZOS)
-    lg.putalpha(lg.getchannel('A').point(lambda q: int(q * 0.85))); im.alpha_composite(lg, ((W - 110) // 2, 1495))
+    dd.line([(W // 2, yb - 42), (W // 2, yb + 42)], fill=(255, 255, 255, 90), width=2)
+    lg = B.LOGO.resize((150, int(150 * B.LOGO.height / B.LOGO.width)), Image.LANCZOS)
+    lg.putalpha(lg.getchannel('A').point(lambda q: int(q * 0.85))); im.alpha_composite(lg, ((W - 150) // 2, 1485))
     im = im.convert('RGB'); im.save(path); im.crop((0, 285, W, 1635)).save(path.replace('.png', '-4x5.png'))
     im.crop((0, 240, W, 1680)).save(path.replace('.png', '-3x4.png')); print(path)
 
