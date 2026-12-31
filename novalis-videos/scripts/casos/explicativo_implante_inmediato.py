@@ -464,7 +464,9 @@ def audio():
     for f in (tmp + 'g.wav', tmp + 'v.wav'): os.remove(f)
 
 # ------------------------------------------------------------------ portada (sin el doctor: muela fuera e implante en el mismo hueco)
-def portada(path):
+TIT_P = ('Muela fuera e implante', 'el mismo día')
+def portada(path, tit=None):
+    tit = tit or TIT_P
     """Portada premium: azul noche, esquema de líneas finas que se funde con el fondo, implante iluminado en ámbar,
     título en Jost y pie mínimo (1 cirugía · 1 cita). Todo dentro del recorte 4:5 (filas 285–1635)."""
     y = np.linspace(0, 1, H)[:, None, None]
@@ -492,8 +494,8 @@ def portada(path):
     im.alpha_composite(sch, (ox, oy))
     dd = ImageDraw.Draw(im, 'RGBA')
     _tracking(dd, (W // 2, 410), 'IMPLANTE INMEDIATO', J(36, 'Medium'), AMB + (255,), 12)
-    dd.text((W // 2, 520), 'Muela fuera e implante', font=J(98, 'Regular'), fill=(245, 248, 252, 255), anchor='mm')
-    dd.text((W // 2, 640), 'el mismo día', font=J(112, 'SemiBold'), fill=AMB + (255,), anchor='mm')
+    dd.text((W // 2, 520), tit[0], font=J(98, 'Regular'), fill=(245, 248, 252, 255), anchor='mm')
+    dd.text((W // 2, 640), tit[1], font=J(112, 'SemiBold'), fill=AMB + (255,), anchor='mm')
     dd.rectangle([W // 2 - 70, 718, W // 2 + 70, 721], fill=AMB + (255,))                       # subrayado fino bajo «el mismo día»
     # pie: dos datos separados por una línea fina
     yb = 1395
