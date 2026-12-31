@@ -464,7 +464,7 @@ def audio():
     for f in (tmp + 'g.wav', tmp + 'v.wav'): os.remove(f)
 
 # ------------------------------------------------------------------ portada (sin el doctor: muela fuera e implante en el mismo hueco)
-TIT_P = ('Muela fuera e implante', 'el mismo día')
+TIT_P = ('Extracción e implante', 'en la misma cita')
 def portada(path, tit=None):
     tit = tit or TIT_P
     """Portada premium: azul noche, esquema de líneas finas que se funde con el fondo, implante iluminado en ámbar,
